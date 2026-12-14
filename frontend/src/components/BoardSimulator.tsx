@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import type { DisciplinaAtualSimulada } from "../types/academic";
 import { NumberTicker } from "./NumberTicker";
 import { StatusBadge } from "./StatusBadge";
@@ -13,10 +14,57 @@ interface BoardSimulatorProps {
 }
 
 function parseNota(valor: string): number | null {
-  if (valor.trim() === "") return null;
-  const num = Number(valor.replace(",", "."));
+  const limpo = valor.trim().replace(",", ".");
+  if (limpo === "" || limpo === ".") return null;
+  const num = Number(limpo);
   if (Number.isNaN(num)) return null;
-  return Math.max(0, Math.min(10, num));
+  return Math.max(0, Math.min(10, Math.round(num * 100) / 100));
+}
+
+interface GradeInputProps {
+  value: number | null;
+  label: string;
+  onCommit: (next: number | null) => void;
+}
+
+function GradeInput({ value, label, onCommit }: GradeInputProps) {
+  const [draft, setDraft] = useState(value !== null ? String(value) : "");
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (!focused) {
+      setDraft(value !== null ? String(value) : "");
+    }
+  }, [value, focused]);
+
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      placeholder="—"
+      value={draft}
+      onFocus={() => setFocused(true)}
+      onBlur={() => {
+        setFocused(false);
+        const parsed = parseNota(draft);
+        setDraft(parsed !== null ? String(parsed) : "");
+        onCommit(parsed);
+      }}
+      onChange={(e) => {
+        const raw = e.target.value;
+        if (!/^[0-9]*[.,]?[0-9]{0,2}$/.test(raw)) return;
+        setDraft(raw);
+        if (raw === "" || raw.endsWith(".") || raw.endsWith(",")) {
+          if (raw === "") onCommit(null);
+          return;
+        }
+        const parsed = parseNota(raw);
+        onCommit(parsed);
+      }}
+      aria-label={label}
+      className="tabular-nums-mono w-16 border-b border-ink/40 bg-transparent px-1 py-1 text-center text-base font-semibold text-ink outline-none transition-colors focus:border-cobalt focus:bg-cobalt/5"
+    />
+  );
 }
 
 export function BoardSimulator({
@@ -54,7 +102,6 @@ export function BoardSimulator({
           </p>
         </div>
 
-        {/* Legenda editorial compacta */}
         <div className="flex flex-wrap items-center gap-4 text-xs">
           <div className="flex items-center gap-2">
             <span className="h-2.5 w-2.5 bg-botanical" />
@@ -77,11 +124,11 @@ export function BoardSimulator({
         </div>
       </div>
 
-      {/* Tabela editorial com rolagem vertical interna isolada */}
+      {/* Tabela editorial com rolagem interna vertical e horizontal */}
       <div
         data-vertical-scroll="true"
         data-no-drag="true"
-        className="editorial-scroll flex-1 overflow-y-auto pr-1"
+        className="editorial-scroll flex-1 overflow-auto pr-1"
       >
         {disciplinas.length === 0 ? (
           <div className="flex h-full items-center justify-center border border-dashed border-ink/25 p-10">
@@ -136,34 +183,18 @@ export function BoardSimulator({
                   </div>
 
                   <div className="col-span-1 flex justify-center">
-                    <input
-                      type="number"
-                      min={0}
-                      max={10}
-                      step={0.1}
-                      placeholder="—"
-                      value={item.nota_1gq ?? ""}
-                      onChange={(e) =>
-                        onChangeNota(item.id, parseNota(e.target.value), item.nota_2gq)
-                      }
-                      aria-label={`Nota 1GQ de ${item.nome}`}
-                      className="tabular-nums-mono w-16 border-b border-ink/40 bg-transparent px-1 py-1 text-center text-base font-semibold text-ink outline-none transition-colors focus:border-cobalt focus:bg-cobalt/5"
+                    <GradeInput
+                      value={item.nota_1gq}
+                      label={`Nota 1GQ de ${item.nome}`}
+                      onCommit={(next) => onChangeNota(item.id, next, item.nota_2gq)}
                     />
                   </div>
 
                   <div className="col-span-1 flex justify-center">
-                    <input
-                      type="number"
-                      min={0}
-                      max={10}
-                      step={0.1}
-                      placeholder="—"
-                      value={item.nota_2gq ?? ""}
-                      onChange={(e) =>
-                        onChangeNota(item.id, item.nota_1gq, parseNota(e.target.value))
-                      }
-                      aria-label={`Nota 2GQ de ${item.nome}`}
-                      className="tabular-nums-mono w-16 border-b border-ink/40 bg-transparent px-1 py-1 text-center text-base font-semibold text-ink outline-none transition-colors focus:border-cobalt focus:bg-cobalt/5"
+                    <GradeInput
+                      value={item.nota_2gq}
+                      label={`Nota 2GQ de ${item.nome}`}
+                      onCommit={(next) => onChangeNota(item.id, item.nota_1gq, next)}
                     />
                   </div>
 
