@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -8,21 +9,41 @@ from app.services.pdf_parser import parsear_pdf_historico
 
 router = APIRouter(prefix="/api/historico", tags=["Histórico"])
 
+MAX_PDF_BYTES = 10 * 1024 * 1024  # 10 MB
 
-@router.post("/upload")
+
+class UploadHistoricoResponse(BaseModel):
+    mensagem: str
+    estudante: str
+    matricula: str
+    semestre_ingresso: str
+    disciplinas_importadas: int
+
+
+@router.post("/upload", response_model=UploadHistoricoResponse)
 async def upload_historico_pdf(
     arquivo: UploadFile = File(...),
     db: Session = Depends(get_db),
-) -> dict:
+) -> UploadHistoricoResponse:
     if not arquivo.filename or not arquivo.filename.lower().endswith(".pdf"):
         raise HTTPException(
             status_code=400,
             detail="Envie um arquivo PDF válido do histórico escolar.",
         )
 
-    conteudo = await arquivo.read()
+    conteudo = await arquivo.read(MAX_PDF_BYTES + 1)
     if not conteudo:
         raise HTTPException(status_code=400, detail="O arquivo PDF enviado está vazio.")
+    if len(conteudo) > MAX_PDF_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail="O arquivo PDF excede o limite máximo de 10 MB.",
+        )
+    if not conteudo.startswith(b"%PDF-"):
+        raise HTTPException(
+            status_code=400,
+            detail="O arquivo enviado não é um documento PDF válido.",
+        )
 
     extraido = parsear_pdf_historico(conteudo)
     if not extraido.disciplinas:
@@ -34,33 +55,40 @@ async def upload_historico_pdf(
             ),
         )
 
-    db.query(Disciplina).delete()
-    db.query(Estudante).delete()
-    db.commit()
+    try:
+        db.query(Disciplina).delete()
+        db.query(Estudante).delete()
+        db.flush()
 
-    estudante = Estudante(
-        nome=extraido.nome,
-        matricula=extraido.matricula,
-        curso=extraido.curso,
-        instituicao=extraido.instituicao,
-        semestre_ingresso=extraido.semestre_ingresso,
-        carga_horaria_total=extraido.carga_horaria_total,
-        creditos_total=extraido.creditos_total,
-        fonte_dados="pdf",
+        estudante = Estudante(
+            nome=extraido.nome,
+            matricula=extraido.matricula,
+            curso=extraido.curso,
+            instituicao=extraido.instituicao,
+            semestre_ingresso=extraido.semestre_ingresso,
+            carga_horaria_total=extraido.carga_horaria_total,
+            creditos_total=extraido.creditos_total,
+            fonte_dados="pdf",
+        )
+        db.add(estudante)
+        db.flush()
+
+        for disc in extraido.disciplinas:
+            db.add(Disciplina(estudante_id=estudante.id, **disc.model_dump()))
+
+        db.commit()
+        db.refresh(estudante)
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Erro interno ao persistir o histórico importado.",
+        ) from exc
+
+    return UploadHistoricoResponse(
+        mensagem="Histórico importado com sucesso.",
+        estudante=estudante.nome,
+        matricula=estudante.matricula,
+        semestre_ingresso=estudante.semestre_ingresso,
+        disciplinas_importadas=len(extraido.disciplinas),
     )
-    db.add(estudante)
-    db.flush()
-
-    for disc in extraido.disciplinas:
-        db.add(Disciplina(estudante_id=estudante.id, **disc.model_dump()))
-
-    db.commit()
-    db.refresh(estudante)
-
-    return {
-        "mensagem": "Histórico importado com sucesso.",
-        "estudante": estudante.nome,
-        "matricula": estudante.matricula,
-        "semestre_ingresso": estudante.semestre_ingresso,
-        "disciplinas_importadas": len(extraido.disciplinas),
-    }
