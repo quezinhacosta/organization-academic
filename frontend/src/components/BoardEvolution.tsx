@@ -198,9 +198,9 @@ export function BoardEvolution({
                 {/* Linha do CR acumulado */}
                 {serie.length > 1 && (
                   <motion.path
-                    initial={{ pathLength: 0, opacity: 0.3 }}
-                    animate={{ pathLength: 1, opacity: 1 }}
-                    transition={{ duration: 0.7 }}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.6 }}
                     fill="none"
                     stroke="#1E62D0"
                     strokeWidth={2.2}
