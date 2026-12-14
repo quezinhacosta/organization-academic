@@ -5,7 +5,6 @@ from sqlalchemy.orm import sessionmaker
 
 from app.database import Base, get_db
 from app.main import app
-from app.services.seed_service import obter_ou_criar_estudante_padrao
 
 
 @pytest.fixture()
@@ -17,9 +16,6 @@ def client(tmp_path):
     )
     TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     Base.metadata.create_all(bind=engine)
-
-    with TestingSessionLocal() as db:
-        obter_ou_criar_estudante_padrao(db)
 
     def override_get_db():
         db = TestingSessionLocal()
@@ -42,43 +38,49 @@ def test_health_check(client):
     assert resposta.json()["status"] == "ok"
 
 
-def test_perfil_e_cr_com_seed(client):
+def test_estado_inicial_vazio_sem_mock(client):
     perfil = client.get("/api/perfil")
     assert perfil.status_code == 200
-    dados_perfil = perfil.json()
-    assert "Ciência da Computação" in dados_perfil["curso"]
-    assert dados_perfil["total_disciplinas"] >= 30
+    assert perfil.json() is None
 
-    cr_ch = client.get("/api/cr?criterio=carga_horaria")
-    assert cr_ch.status_code == 200
-    assert cr_ch.json()["cr_geral"] > 7.0
-    assert len(cr_ch.json()["evolucao_semestres"]) >= 5
+    disciplinas = client.get("/api/disciplinas")
+    assert disciplinas.status_code == 200
+    assert disciplinas.json() == []
 
-    cr_cred = client.get("/api/cr?criterio=creditos")
-    assert cr_cred.status_code == 200
-    assert cr_cred.json()["criterio"] == "creditos"
+    cr = client.get("/api/cr?criterio=carga_horaria")
+    assert cr.status_code == 200
+    assert cr.json()["cr_geral"] == 0.0
+    assert cr.json()["total_disciplinas_consideradas"] == 0
+
+    atual = client.get("/api/simulador/atual")
+    assert atual.status_code == 200
+    assert atual.json() == []
 
 
-def test_simulador_1gq_2gq_endpoint(client):
-    resposta = client.post(
-        "/api/simulador/calcular",
-        json={"nota_1gq": 6.0, "nota_2gq": None},
+def test_criar_perfil_manual_e_crud_disciplina(client):
+    perfil = client.patch(
+        "/api/perfil",
+        json={
+            "nome": "Ana Paula Souza",
+            "matricula": "2024100222-3",
+            "curso": "Ciência da Computação",
+            "semestre_ingresso": "2024.1",
+            "carga_horaria_total": 3200,
+            "creditos_total": 160,
+        },
     )
-    assert resposta.status_code == 200
-    dados = resposta.json()
-    assert dados["nota_2gq_minima"] == 7.67
-    assert dados["classificacao"] == "foco"
+    assert perfil.status_code == 200
+    assert perfil.json()["nome"] == "Ana Paula Souza"
+    assert perfil.json()["fonte_dados"] == "manual"
 
-
-def test_listagem_e_crud_disciplina(client):
     criada = client.post(
         "/api/disciplinas",
         json={
-            "codigo": "EXT999",
-            "nome": "Seminários em Pesquisa",
-            "periodo": "2026.2",
-            "carga_horaria": 30,
-            "creditos": 2,
+            "codigo": "INF101",
+            "nome": "Algoritmos",
+            "periodo": "2024.1",
+            "carga_horaria": 90,
+            "creditos": 6,
             "situacao": "MATRICULADO",
         },
     )
@@ -92,8 +94,27 @@ def test_listagem_e_crud_disciplina(client):
     assert atualizada.status_code == 200
     assert atualizada.json()["media_final"] == 8.6
 
+    cr = client.get("/api/cr?criterio=carga_horaria")
+    assert cr.status_code == 200
+    assert cr.json()["cr_geral"] == 8.6
+
     removida = client.delete(f"/api/disciplinas/{disc_id}")
     assert removida.status_code == 204
+
+    limpo = client.delete("/api/perfil")
+    assert limpo.status_code == 204
+    assert client.get("/api/perfil").json() is None
+
+
+def test_simulador_1gq_2gq_endpoint(client):
+    resposta = client.post(
+        "/api/simulador/calcular",
+        json={"nota_1gq": 6.0, "nota_2gq": None},
+    )
+    assert resposta.status_code == 200
+    dados = resposta.json()
+    assert dados["nota_2gq_minima"] == 7.67
+    assert dados["classificacao"] == "foco"
 
 
 def test_upload_rejeita_arquivo_nao_pdf(client):
