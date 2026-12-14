@@ -9,6 +9,7 @@ export function useHorizontalGallery({ totalSlides }: UseHorizontalGalleryOption
   const [activeIndex, setActiveIndex] = useState(0);
   const [progress, setProgress] = useState(0);
   const [scrollLeft, setScrollLeft] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
 
   const isDraggingRef = useRef(false);
   const startXRef = useRef(0);
@@ -17,19 +18,40 @@ export function useHorizontalGallery({ totalSlides }: UseHorizontalGalleryOption
   const lastXRef = useRef(0);
   const lastTimeRef = useRef(0);
   const momentumFrameRef = useRef<number | null>(null);
+  const wheelSnapTimerRef = useRef<number | null>(null);
+
+  const stopMomentum = useCallback(() => {
+    if (momentumFrameRef.current !== null) {
+      cancelAnimationFrame(momentumFrameRef.current);
+      momentumFrameRef.current = null;
+    }
+    if (wheelSnapTimerRef.current !== null) {
+      window.clearTimeout(wheelSnapTimerRef.current);
+      wheelSnapTimerRef.current = null;
+    }
+  }, []);
 
   const scrollToSlide = useCallback(
     (index: number) => {
       const container = containerRef.current;
       if (!container) return;
+      stopMomentum();
       const clamped = Math.max(0, Math.min(totalSlides - 1, index));
       container.scrollTo({
         left: clamped * container.clientWidth,
         behavior: "smooth",
       });
     },
-    [totalSlides]
+    [stopMomentum, totalSlides]
   );
+
+  const snapToNearest = useCallback(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const width = Math.max(1, container.clientWidth);
+    const nearest = Math.round(container.scrollLeft / width);
+    scrollToSlide(nearest);
+  }, [scrollToSlide]);
 
   // Atualiza indice e progresso continuo
   useEffect(() => {
@@ -70,13 +92,17 @@ export function useHorizontalGallery({ totalSlides }: UseHorizontalGalleryOption
 
       if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
         event.preventDefault();
+        stopMomentum();
         container.scrollLeft += event.deltaY * 1.15;
+        wheelSnapTimerRef.current = window.setTimeout(() => {
+          snapToNearest();
+        }, 160);
       }
     };
 
     container.addEventListener("wheel", handleWheel, { passive: false });
     return () => container.removeEventListener("wheel", handleWheel);
-  }, []);
+  }, [snapToNearest, stopMomentum]);
 
   // Navegacao por setas do teclado
   useEffect(() => {
@@ -97,15 +123,8 @@ export function useHorizontalGallery({ totalSlides }: UseHorizontalGalleryOption
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [activeIndex, scrollToSlide]);
 
-  // Arrasto horizontal com inercia fisica
-  const stopMomentum = () => {
-    if (momentumFrameRef.current !== null) {
-      cancelAnimationFrame(momentumFrameRef.current);
-      momentumFrameRef.current = null;
-    }
-  };
-
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
     const target = event.target as HTMLElement | null;
     if (target?.closest("input, button, select, textarea, a, label, [data-no-drag='true']")) {
       return;
@@ -115,11 +134,18 @@ export function useHorizontalGallery({ totalSlides }: UseHorizontalGalleryOption
 
     stopMomentum();
     isDraggingRef.current = true;
+    setIsDragging(true);
     startXRef.current = event.clientX;
     startScrollLeftRef.current = container.scrollLeft;
     lastXRef.current = event.clientX;
     lastTimeRef.current = performance.now();
     velocityRef.current = 0;
+
+    try {
+      container.setPointerCapture(event.pointerId);
+    } catch {
+      // ignora em navegadores que rejeitem captura sintetica
+    }
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -137,36 +163,49 @@ export function useHorizontalGallery({ totalSlides }: UseHorizontalGalleryOption
     lastTimeRef.current = now;
   };
 
-  const onPointerUp = () => {
+  const finishDrag = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!isDraggingRef.current) return;
     isDraggingRef.current = false;
+    setIsDragging(false);
 
     const container = containerRef.current;
     if (!container) return;
 
+    try {
+      if (container.hasPointerCapture(event.pointerId)) {
+        container.releasePointerCapture(event.pointerId);
+      }
+    } catch {
+      // ignora erro de release
+    }
+
     let velocity = velocityRef.current * 18;
     const step = () => {
-      if (Math.abs(velocity) < 0.4) return;
+      if (Math.abs(velocity) < 0.8) {
+        snapToNearest();
+        return;
+      }
       container.scrollLeft += velocity;
-      velocity *= 0.92;
+      velocity *= 0.9;
       momentumFrameRef.current = requestAnimationFrame(step);
     };
     momentumFrameRef.current = requestAnimationFrame(step);
   };
 
-  useEffect(() => () => stopMomentum(), []);
+  useEffect(() => () => stopMomentum(), [stopMomentum]);
 
   return {
     containerRef,
     activeIndex,
     progress,
     scrollLeft,
+    isDragging,
     scrollToSlide,
     dragHandlers: {
       onPointerDown,
       onPointerMove,
-      onPointerUp,
-      onPointerLeave: onPointerUp,
+      onPointerUp: finishDrag,
+      onPointerCancel: finishDrag,
     },
   };
 }
