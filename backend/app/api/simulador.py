@@ -10,14 +10,16 @@ from app.schemas.simulador import (
     SimulacaoNotaResponse,
 )
 from app.services.calculo_gq import simular_notas
-from app.services.seed_service import obter_ou_criar_estudante_padrao
+from app.services.estudante_service import obter_estudante_atual
 
 router = APIRouter(prefix="/api/simulador", tags=["Simulador"])
 
 
 @router.get("/atual", response_model=list[DisciplinaAtualSimulada])
 def listar_periodo_atual_simulado(db: Session = Depends(get_db)) -> list[DisciplinaAtualSimulada]:
-    estudante = obter_ou_criar_estudante_padrao(db)
+    estudante = obter_estudante_atual(db)
+    if not estudante:
+        return []
     disciplinas = (
         db.query(Disciplina)
         .filter(
@@ -64,7 +66,9 @@ def atualizar_notas_simuladas(
     payload: SimulacaoNotaInput,
     db: Session = Depends(get_db),
 ) -> DisciplinaAtualSimulada:
-    estudante = obter_ou_criar_estudante_padrao(db)
+    estudante = obter_estudante_atual(db)
+    if not estudante:
+        raise HTTPException(status_code=404, detail="Nenhum perfil acadêmico cadastrado.")
     disciplina = (
         db.query(Disciplina)
         .filter(

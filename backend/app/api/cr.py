@@ -1,12 +1,13 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
+from app.config import DEFAULT_CARGA_HORARIA_TOTAL, DEFAULT_CREDITOS_TOTAL
 from app.database import get_db
 from app.enums import CriterioPonderacao
 from app.models.disciplina import Disciplina
 from app.schemas.cr import ResumoCRResponse
 from app.services.calculo_cr import gerar_resumo_cr
-from app.services.seed_service import obter_ou_criar_estudante_padrao
+from app.services.estudante_service import obter_estudante_atual
 
 router = APIRouter(prefix="/api/cr", tags=["CR"])
 
@@ -16,7 +17,14 @@ def obter_resumo_cr(
     criterio: CriterioPonderacao = Query(default=CriterioPonderacao.CARGA_HORARIA),
     db: Session = Depends(get_db),
 ) -> ResumoCRResponse:
-    estudante = obter_ou_criar_estudante_padrao(db)
+    estudante = obter_estudante_atual(db)
+    if not estudante:
+        return gerar_resumo_cr(
+            disciplinas=[],
+            carga_horaria_total=DEFAULT_CARGA_HORARIA_TOTAL,
+            creditos_total=DEFAULT_CREDITOS_TOTAL,
+            criterio=criterio,
+        )
     disciplinas = db.query(Disciplina).filter(Disciplina.estudante_id == estudante.id).all()
     return gerar_resumo_cr(
         disciplinas=disciplinas,

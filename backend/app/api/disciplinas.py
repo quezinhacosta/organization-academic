@@ -7,7 +7,7 @@ from app.enums import SituacaoDisciplina
 from app.models.disciplina import Disciplina
 from app.schemas.disciplina import DisciplinaCreate, DisciplinaResponse, DisciplinaUpdate
 from app.services.calculo_gq import calcular_media_ponderada
-from app.services.seed_service import obter_ou_criar_estudante_padrao
+from app.services.estudante_service import obter_estudante_atual
 
 router = APIRouter(prefix="/api/disciplinas", tags=["Disciplinas"])
 
@@ -19,7 +19,9 @@ def listar_disciplinas(
     busca: str | None = Query(default=None),
     db: Session = Depends(get_db),
 ) -> list[Disciplina]:
-    estudante = obter_ou_criar_estudante_padrao(db)
+    estudante = obter_estudante_atual(db)
+    if not estudante:
+        return []
     query = db.query(Disciplina).filter(Disciplina.estudante_id == estudante.id)
 
     if periodo:
@@ -40,7 +42,12 @@ def criar_disciplina(
     payload: DisciplinaCreate,
     db: Session = Depends(get_db),
 ) -> Disciplina:
-    estudante = obter_ou_criar_estudante_padrao(db)
+    estudante = obter_estudante_atual(db)
+    if not estudante:
+        raise HTTPException(
+            status_code=400,
+            detail="Envie seu histórico escolar ou crie seu perfil antes de adicionar disciplinas.",
+        )
     dados = payload.model_dump()
     if (
         dados["situacao"] != SituacaoDisciplina.MATRICULADO
