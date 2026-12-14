@@ -64,9 +64,22 @@ def atualizar_notas_simuladas(
     payload: SimulacaoNotaInput,
     db: Session = Depends(get_db),
 ) -> DisciplinaAtualSimulada:
-    disciplina = db.query(Disciplina).filter(Disciplina.id == disciplina_id).first()
+    estudante = obter_ou_criar_estudante_padrao(db)
+    disciplina = (
+        db.query(Disciplina)
+        .filter(
+            Disciplina.id == disciplina_id,
+            Disciplina.estudante_id == estudante.id,
+        )
+        .first()
+    )
     if not disciplina:
         raise HTTPException(status_code=404, detail="Disciplina não encontrada.")
+    if disciplina.situacao != SituacaoDisciplina.MATRICULADO:
+        raise HTTPException(
+            status_code=400,
+            detail="A simulação 1GQ/2GQ só é permitida para disciplinas matriculadas.",
+        )
 
     disciplina.nota_1gq = payload.nota_1gq
     disciplina.nota_2gq = payload.nota_2gq
