@@ -4,6 +4,7 @@ import type {
   DisciplinaAtualSimulada,
   DisciplinaPayload,
   PerfilEstudante,
+  PerfilEstudanteUpdate,
   ResumoCR,
   SituacaoDisciplina,
   UploadHistoricoResposta,
@@ -41,9 +42,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  obterPerfil: () => request<PerfilEstudante>("/perfil"),
-  restaurarSeed: () =>
-    request<PerfilEstudante>("/perfil/seed", { method: "POST" }),
+  obterPerfil: () => request<PerfilEstudante | null>("/perfil"),
+  atualizarPerfil: (payload: PerfilEstudanteUpdate) =>
+    request<PerfilEstudante>("/perfil", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  limparPerfil: () =>
+    request<void>("/perfil", { method: "DELETE" }),
 
   obterResumoCR: (criterio: CriterioPonderacao) =>
     request<ResumoCR>(`/cr?criterio=${criterio}`),

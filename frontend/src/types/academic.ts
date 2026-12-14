@@ -121,10 +121,21 @@ export interface DisciplinaAtualSimulada {
   simulacao: SimulacaoNota;
 }
 
+export interface PerfilEstudanteUpdate {
+  nome?: string;
+  matricula?: string;
+  curso?: string;
+  semestre_ingresso?: string;
+  carga_horaria_total?: number;
+  creditos_total?: number;
+}
+
 export interface UploadHistoricoResposta {
   mensagem: string;
   estudante: string;
   matricula: string;
+  curso: string;
   semestre_ingresso: string;
   disciplinas_importadas: number;
+  campos_faltantes: string[];
 }
