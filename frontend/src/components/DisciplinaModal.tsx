@@ -1,0 +1,250 @@
+import { useEffect, useState } from "react";
+import { X } from "lucide-react";
+import type {
+  Disciplina,
+  DisciplinaPayload,
+  SituacaoDisciplina,
+} from "../types/academic";
+
+interface DisciplinaModalProps {
+  open: boolean;
+  disciplina: Disciplina | null;
+  periodoPadrao: string;
+  onClose: () => void;
+  onSave: (payload: DisciplinaPayload, id?: number) => Promise<void>;
+}
+
+const SITUACOES: SituacaoDisciplina[] = [
+  "APROVADO",
+  "REPROVADO",
+  "MATRICULADO",
+  "DISPENSADO",
+];
+
+export function DisciplinaModal({
+  open,
+  disciplina,
+  periodoPadrao,
+  onClose,
+  onSave,
+}: DisciplinaModalProps) {
+  const [codigo, setCodigo] = useState("");
+  const [nome, setNome] = useState("");
+  const [periodo, setPeriodo] = useState(periodoPadrao);
+  const [cargaHoraria, setCargaHoraria] = useState("60");
+  const [creditos, setCreditos] = useState("4");
+  const [mediaFinal, setMediaFinal] = useState("");
+  const [frequencia, setFrequencia] = useState("");
+  const [situacao, setSituacao] = useState<SituacaoDisciplina>("APROVADO");
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (disciplina) {
+      setCodigo(disciplina.codigo);
+      setNome(disciplina.nome);
+      setPeriodo(disciplina.periodo);
+      setCargaHoraria(String(disciplina.carga_horaria));
+      setCreditos(String(disciplina.creditos));
+      setMediaFinal(disciplina.media_final !== null ? String(disciplina.media_final) : "");
+      setFrequencia(disciplina.frequencia !== null ? String(disciplina.frequencia) : "");
+      setSituacao(disciplina.situacao);
+    } else {
+      setCodigo("");
+      setNome("");
+      setPeriodo(periodoPadrao);
+      setCargaHoraria("60");
+      setCreditos("4");
+      setMediaFinal("");
+      setFrequencia("95");
+      setSituacao("APROVADO");
+    }
+    setErro(null);
+  }, [disciplina, open, periodoPadrao]);
+
+  if (!open) return null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSalvando(true);
+    setErro(null);
+    try {
+      await onSave(
+        {
+          codigo: codigo.trim().toUpperCase(),
+          nome: nome.trim(),
+          periodo: periodo.trim(),
+          carga_horaria: Number(cargaHoraria),
+          creditos: Number(creditos),
+          media_final: mediaFinal.trim() === "" ? null : Number(mediaFinal),
+          frequencia: frequencia.trim() === "" ? null : Number(frequencia),
+          situacao,
+        },
+        disciplina?.id
+      );
+      onClose();
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : "Erro ao salvar disciplina.");
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-4 backdrop-blur-[2px]"
+      onClick={onClose}
+      data-no-drag="true"
+    >
+      <div
+        className="w-full max-w-lg border border-ink bg-paper p-6 sm:p-8"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between border-b border-ink pb-4">
+          <div>
+            <span className="caption-editorial block">Registro Curricular</span>
+            <h3 className="font-display text-2xl font-bold text-ink">
+              {disciplina ? "Editar Disciplina" : "Nova Disciplina"}
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex h-8 w-8 items-center justify-center border border-ink/25 hover:bg-ink hover:text-paper-light"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          <div className="grid grid-cols-3 gap-4">
+            <label className="col-span-1 block">
+              <span className="caption-editorial text-[10px]">Código</span>
+              <input
+                required
+                value={codigo}
+                onChange={(e) => setCodigo(e.target.value)}
+                placeholder="INF401"
+                className="tabular-nums-mono mt-1 w-full border-b border-ink/40 bg-transparent py-1.5 text-sm text-ink outline-none focus:border-cobalt"
+              />
+            </label>
+            <label className="col-span-2 block">
+              <span className="caption-editorial text-[10px]">Nome da Disciplina</span>
+              <input
+                required
+                value={nome}
+                onChange={(e) => setNome(e.target.value)}
+                placeholder="Computação Gráfica"
+                className="mt-1 w-full border-b border-ink/40 bg-transparent py-1.5 font-display text-sm text-ink outline-none focus:border-cobalt"
+              />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-3 gap-4">
+            <label className="block">
+              <span className="caption-editorial text-[10px]">Período</span>
+              <input
+                required
+                pattern="^\d{4}\.[12]$"
+                value={periodo}
+                onChange={(e) => setPeriodo(e.target.value)}
+                placeholder="2026.2"
+                className="tabular-nums-mono mt-1 w-full border-b border-ink/40 bg-transparent py-1.5 text-sm text-ink outline-none focus:border-cobalt"
+              />
+            </label>
+            <label className="block">
+              <span className="caption-editorial text-[10px]">Carga Horária</span>
+              <input
+                required
+                type="number"
+                min={1}
+                max={300}
+                value={cargaHoraria}
+                onChange={(e) => setCargaHoraria(e.target.value)}
+                className="tabular-nums-mono mt-1 w-full border-b border-ink/40 bg-transparent py-1.5 text-sm text-ink outline-none focus:border-cobalt"
+              />
+            </label>
+            <label className="block">
+              <span className="caption-editorial text-[10px]">Créditos</span>
+              <input
+                required
+                type="number"
+                min={0}
+                max={20}
+                value={creditos}
+                onChange={(e) => setCreditos(e.target.value)}
+                className="tabular-nums-mono mt-1 w-full border-b border-ink/40 bg-transparent py-1.5 text-sm text-ink outline-none focus:border-cobalt"
+              />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-3 gap-4">
+            <label className="block">
+              <span className="caption-editorial text-[10px]">Média Final</span>
+              <input
+                type="number"
+                min={0}
+                max={10}
+                step={0.1}
+                value={mediaFinal}
+                onChange={(e) => setMediaFinal(e.target.value)}
+                placeholder="—"
+                className="tabular-nums-mono mt-1 w-full border-b border-ink/40 bg-transparent py-1.5 text-sm text-ink outline-none focus:border-cobalt"
+              />
+            </label>
+            <label className="block">
+              <span className="caption-editorial text-[10px]">Frequência (%)</span>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                step={0.5}
+                value={frequencia}
+                onChange={(e) => setFrequencia(e.target.value)}
+                placeholder="—"
+                className="tabular-nums-mono mt-1 w-full border-b border-ink/40 bg-transparent py-1.5 text-sm text-ink outline-none focus:border-cobalt"
+              />
+            </label>
+            <label className="block">
+              <span className="caption-editorial text-[10px]">Situação</span>
+              <select
+                value={situacao}
+                onChange={(e) => setSituacao(e.target.value as SituacaoDisciplina)}
+                className="mt-1 w-full border-b border-ink/40 bg-paper py-1.5 font-display text-xs uppercase tracking-[0.08em] text-ink outline-none focus:border-cobalt"
+              >
+                {SITUACOES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          {erro && (
+            <p className="border-l-2 border-editorial pl-3 font-serif text-xs text-editorial">
+              {erro}
+            </p>
+          )}
+
+          <div className="flex items-center justify-end gap-3 border-t border-ink/20 pt-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="border border-ink/30 px-4 py-2 font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-ink hover:bg-ink/5"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={salvando}
+              className="bg-ink px-5 py-2 font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-paper-light transition-colors hover:bg-cobalt disabled:opacity-40"
+            >
+              {salvando ? "Salvando..." : "Salvar"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
