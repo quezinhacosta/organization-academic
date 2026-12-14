@@ -51,6 +51,7 @@ def calcular_integralizacao(
     disciplinas: Iterable[Disciplina],
     carga_horaria_total: int,
     creditos_total: int,
+    criterio: CriterioPonderacao = CriterioPonderacao.CARGA_HORARIA,
 ) -> tuple[int, int, float]:
     """Retorna (ch_concluida, creditos_concluidos, percentual_integralizado)."""
     ch_concluida = 0
@@ -60,6 +61,12 @@ def calcular_integralizacao(
         if d.situacao in (SituacaoDisciplina.APROVADO, SituacaoDisciplina.DISPENSADO):
             ch_concluida += int(d.carga_horaria)
             creditos_concluidos += int(d.creditos)
+
+    if criterio == CriterioPonderacao.CREDITOS:
+        if creditos_total <= 0:
+            return ch_concluida, creditos_concluidos, 0.0
+        percentual = min(100.0, round((creditos_concluidos / creditos_total) * 100.0, 1))
+        return ch_concluida, creditos_concluidos, percentual
 
     if carga_horaria_total <= 0:
         return ch_concluida, creditos_concluidos, 0.0
@@ -76,7 +83,7 @@ def gerar_resumo_cr(
 ) -> ResumoCRResponse:
     cr_geral, total_disc, ch_cons, cred_cons = calcular_cr_ponderado(disciplinas, criterio)
     ch_concl, cred_concl, percentual = calcular_integralizacao(
-        disciplinas, carga_horaria_total, creditos_total
+        disciplinas, carga_horaria_total, creditos_total, criterio=criterio
     )
 
     por_periodo: dict[str, list[Disciplina]] = defaultdict(list)
