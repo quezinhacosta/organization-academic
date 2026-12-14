@@ -1,7 +1,9 @@
+from collections import defaultdict
 from collections.abc import Iterable
 
 from app.enums import CriterioPonderacao, SituacaoDisciplina
 from app.models.disciplina import Disciplina
+from app.schemas.cr import EvolucaoSemestre, ResumoCRResponse
 
 
 def _disciplina_elegivel_para_cr(disciplina: Disciplina) -> bool:
@@ -43,3 +45,74 @@ def calcular_cr_ponderado(
         return 0.0, 0, 0, 0
 
     return round(soma_ponderada / soma_pesos, 2), total_disciplinas, ch_considerada, creditos_considerados
+
+
+def calcular_integralizacao(
+    disciplinas: Iterable[Disciplina],
+    carga_horaria_total: int,
+    creditos_total: int,
+) -> tuple[int, int, float]:
+    """Retorna (ch_concluida, creditos_concluidos, percentual_integralizado)."""
+    ch_concluida = 0
+    creditos_concluidos = 0
+
+    for d in disciplinas:
+        if d.situacao in (SituacaoDisciplina.APROVADO, SituacaoDisciplina.DISPENSADO):
+            ch_concluida += int(d.carga_horaria)
+            creditos_concluidos += int(d.creditos)
+
+    if carga_horaria_total <= 0:
+        return ch_concluida, creditos_concluidos, 0.0
+
+    percentual = min(100.0, round((ch_concluida / carga_horaria_total) * 100.0, 1))
+    return ch_concluida, creditos_concluidos, percentual
+
+
+def gerar_resumo_cr(
+    disciplinas: list[Disciplina],
+    carga_horaria_total: int,
+    creditos_total: int,
+    criterio: CriterioPonderacao = CriterioPonderacao.CARGA_HORARIA,
+) -> ResumoCRResponse:
+    cr_geral, total_disc, ch_cons, cred_cons = calcular_cr_ponderado(disciplinas, criterio)
+    ch_concl, cred_concl, percentual = calcular_integralizacao(
+        disciplinas, carga_horaria_total, creditos_total
+    )
+
+    por_periodo: dict[str, list[Disciplina]] = defaultdict(list)
+    for d in disciplinas:
+        if _disciplina_elegivel_para_cr(d):
+            por_periodo[d.periodo].append(d)
+
+    evolucao: list[EvolucaoSemestre] = []
+    acumuladas: list[Disciplina] = []
+
+    for periodo in sorted(por_periodo.keys()):
+        itens = por_periodo[periodo]
+        acumuladas.extend(itens)
+        cr_sem, qtd_sem, ch_sem, cred_sem = calcular_cr_ponderado(itens, criterio)
+        cr_acum, _, _, _ = calcular_cr_ponderado(acumuladas, criterio)
+        evolucao.append(
+            EvolucaoSemestre(
+                periodo=periodo,
+                cr_semestre=cr_sem,
+                cr_acumulado=cr_acum,
+                carga_horaria_semestre=ch_sem,
+                creditos_semestre=cred_sem,
+                disciplinas_consideradas=qtd_sem,
+            )
+        )
+
+    return ResumoCRResponse(
+        criterio=criterio,
+        cr_geral=cr_geral,
+        total_disciplinas_consideradas=total_disc,
+        carga_horaria_considerada=ch_cons,
+        creditos_considerados=cred_cons,
+        carga_horaria_concluida=ch_concl,
+        carga_horaria_total=carga_horaria_total,
+        creditos_concluidos=cred_concl,
+        creditos_total=creditos_total,
+        percentual_integralizado=percentual,
+        evolucao_semestres=evolucao,
+    )
