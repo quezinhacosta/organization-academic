@@ -23,6 +23,12 @@ def calcular_2gq_minimo(nota_1gq: float, media_alvo: float = MEDIA_APROVACAO_DIR
     return round(minimo, 2)
 
 
+def calcular_prova_final_necessaria(media_parcial: float) -> float:
+    """Regra institucional: (Media + PF) / 2 >= 5.0 -> PF = 10.0 - Media."""
+    nota_pf = (MEDIA_MINIMA_FINAL * 2) - media_parcial
+    return round(max(0.0, nota_pf), 2)
+
+
 def classificar_2gq_minimo(minimo: float) -> tuple[Classificacao2GQ, str, str]:
     if minimo <= MEDIA_APROVACAO_DIRETA:
         return (
@@ -40,4 +46,82 @@ def classificar_2gq_minimo(minimo: float) -> tuple[Classificacao2GQ, str, str]:
         Classificacao2GQ.FINAL,
         "Prova Final necessária",
         "Mesmo com nota máxima no 2GQ, a média ficará abaixo de 7,0.",
+    )
+
+
+def simular_notas(
+    nota_1gq: float | None,
+    nota_2gq: float | None,
+    disciplina_id: int | None = None,
+    codigo: str | None = None,
+    nome: str | None = None,
+) -> SimulacaoNotaResponse:
+    if nota_1gq is None:
+        return SimulacaoNotaResponse(
+            disciplina_id=disciplina_id,
+            codigo=codigo,
+            nome=nome,
+            nota_1gq=None,
+            nota_2gq=nota_2gq,
+            classificacao=Classificacao2GQ.AGUARDANDO,
+            rotulo_status="Aguardando 1GQ",
+            mensagem="Informe a nota do 1GQ para calcular a meta do 2GQ.",
+        )
+
+    minimo_2gq = calcular_2gq_minimo(nota_1gq)
+
+    if nota_2gq is not None:
+        media = calcular_media_ponderada(nota_1gq, nota_2gq)
+        if media >= MEDIA_APROVACAO_DIRETA:
+            return SimulacaoNotaResponse(
+                disciplina_id=disciplina_id,
+                codigo=codigo,
+                nome=nome,
+                nota_1gq=round(nota_1gq, 2),
+                nota_2gq=round(nota_2gq, 2),
+                media_parcial=media,
+                nota_2gq_minima=minimo_2gq,
+                nota_final_necessaria=None,
+                classificacao=Classificacao2GQ.APROVADO_MEDIA,
+                rotulo_status="Aprovado por Média",
+                mensagem=f"Média final {media:.2f} atingida com aprovação direta.",
+            )
+
+        nota_pf = calcular_prova_final_necessaria(media)
+        return SimulacaoNotaResponse(
+            disciplina_id=disciplina_id,
+            codigo=codigo,
+            nome=nome,
+            nota_1gq=round(nota_1gq, 2),
+            nota_2gq=round(nota_2gq, 2),
+            media_parcial=media,
+            nota_2gq_minima=minimo_2gq,
+            nota_final_necessaria=nota_pf,
+            classificacao=Classificacao2GQ.EM_FINAL,
+            rotulo_status="Em Final",
+            mensagem=f"Média {media:.2f}. Necessário {nota_pf:.2f} na Prova Final.",
+        )
+
+    classificacao, rotulo, mensagem = classificar_2gq_minimo(minimo_2gq)
+    nota_pf = None
+    if classificacao == Classificacao2GQ.FINAL:
+        media_com_dez = calcular_media_ponderada(nota_1gq, NOTA_MAXIMA)
+        nota_pf = calcular_prova_final_necessaria(media_com_dez)
+        mensagem = (
+            f"Mesmo com 10,00 no 2GQ (média {media_com_dez:.2f}), "
+            f"será preciso {nota_pf:.2f} na Prova Final."
+        )
+
+    return SimulacaoNotaResponse(
+        disciplina_id=disciplina_id,
+        codigo=codigo,
+        nome=nome,
+        nota_1gq=round(nota_1gq, 2),
+        nota_2gq=None,
+        media_parcial=None,
+        nota_2gq_minima=minimo_2gq,
+        nota_final_necessaria=nota_pf,
+        classificacao=classificacao,
+        rotulo_status=rotulo,
+        mensagem=mensagem,
     )
