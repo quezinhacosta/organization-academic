@@ -1,41 +1,76 @@
 from app.enums import SituacaoDisciplina
-from app.services.pdf_parser import parsear_texto_historico
+from app.services.pdf_parser import _parsear_tabelas, parsear_texto_historico
 
 TEXTO_HISTORICO_EXEMPLO = """
 UNIVERSIDADE CATÓLICA DE PERNAMBUCO
-Aluno: Lucas Ferreira Silva
-Matrícula: 2024100999-1
+Aluno: Lucas Ferreira Silva Matrícula: 2024100999-1
 Curso: Ciência da Computação
-Ingresso: 2024.1
+Ano/Semestre de Ingresso: 2024/1
+Carga Horária Exigida: 3120h
 
-Período 2024.1
-INF101 Algoritmos e Programação I 90 6 8,5 96% APROVADO
-MAT101 Cálculo I 60 4 7,2 90% APROVADO
+Período Letivo: 2024/1 — Semestre Regular — Turno Noite
+INF101 Algoritmos e Programação I 90 6 8,5 96% APR
+MAT101 Cálculo I 60 4 10 90% APROVADO POR MÉDIA
+
+Emitido em 2026.2
 
 2024.2
-INF103 Estrutura de Dados I 90 6 9,0 98% APROVADO
-HUM102 Inglês Instrumental 30 2 -- -- DISPENSADO
-INF201 Programação Orientada a Objetos 90 6 - - CURSANDO
+INF103 Estrutura de Dados I 90 6 9 98% APROVADO
+HUM102 Inglês Instrumental 30 2 0,0 -- DISP
+INF201 Programação Orientada a Objetos 90 6 - - EM CURSO
 """
 
 
-def test_parser_extrai_metadados_e_disciplinas():
+def test_parser_extrai_metadados_abreviacoes_e_ch_total():
     resultado = parsear_texto_historico(TEXTO_HISTORICO_EXEMPLO)
     assert resultado.nome == "Lucas Ferreira Silva"
     assert resultado.matricula == "2024100999-1"
     assert resultado.semestre_ingresso == "2024.1"
+    assert resultado.carga_horaria_total == 3120
     assert len(resultado.disciplinas) == 5
 
-    primeira = resultado.disciplinas[0]
-    assert primeira.codigo == "INF101"
-    assert primeira.periodo == "2024.1"
-    assert primeira.media_final == 8.5
-    assert primeira.situacao == SituacaoDisciplina.APROVADO
+    por_codigo = {d.codigo: d for d in resultado.disciplinas}
+    assert por_codigo["INF101"].periodo == "2024.1"
+    assert por_codigo["INF101"].situacao == SituacaoDisciplina.APROVADO
+    assert por_codigo["MAT101"].media_final == 10.0
 
-    dispensada = resultado.disciplinas[3]
-    assert dispensada.media_final is None
-    assert dispensada.situacao == SituacaoDisciplina.DISPENSADO
+    # Rodape "Emitido em 2026.2" nao pode sequestrar o periodo
+    assert por_codigo["INF103"].periodo == "2024.2"
+    assert por_codigo["HUM102"].situacao == SituacaoDisciplina.DISPENSADO
+    assert por_codigo["HUM102"].media_final is None
+    assert por_codigo["INF201"].situacao == SituacaoDisciplina.MATRICULADO
 
-    cursando = resultado.disciplinas[4]
-    assert cursando.periodo == "2024.2"
-    assert cursando.situacao == SituacaoDisciplina.MATRICULADO
+
+def test_parser_prefere_registro_mais_completo_na_deduplicacao():
+    texto = """
+    Aluno: Teste
+    Matrícula: 2024001
+    2024.1
+    INF101 Algoritmos 90 6 -- -- APR
+    INF101 Algoritmos e Programação 90 6 8,5 95% APROVADO
+    """
+    resultado = parsear_texto_historico(texto)
+    assert len(resultado.disciplinas) == 1
+    assert resultado.disciplinas[0].media_final == 8.5
+    assert resultado.disciplinas[0].frequencia == 95.0
+
+
+def test_parser_tabelas_dinamicas_com_ordem_invertida():
+    tabelas = [
+        [
+            ["Período", "Situação", "Média", "C.H.", "Componente Curricular", "Código"],
+            ["2025/1", "APROVADO", "8,7", "60", "Banco de Dados I", "INF205"],
+            ["2025/1", "RF", "4,2", "60", "Cálculo Numérico", "INF209"],
+            ["2025/2", "MATR", "-", "90", "Inteligência Artificial", "INF302"],
+        ]
+    ]
+    mapa, ignoradas = _parsear_tabelas(tabelas, "2024.1")
+    assert ignoradas == 0
+    assert len(mapa) == 3
+    bd = mapa[("INF205", "2025.1")]
+    assert bd.media_final == 8.7
+    assert bd.situacao == SituacaoDisciplina.APROVADO
+    calc = mapa[("INF209", "2025.1")]
+    assert calc.situacao == SituacaoDisciplina.REPROVADO
+    ia = mapa[("INF302", "2025.2")]
+    assert ia.situacao == SituacaoDisciplina.MATRICULADO

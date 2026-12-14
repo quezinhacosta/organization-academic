@@ -138,4 +138,6 @@ export interface UploadHistoricoResposta {
   semestre_ingresso: string;
   disciplinas_importadas: number;
   campos_faltantes: string[];
+  metodo_extracao?: string;
+  linhas_ignoradas?: number;
 }
