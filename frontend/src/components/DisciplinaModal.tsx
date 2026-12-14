@@ -21,6 +21,13 @@ const SITUACOES: SituacaoDisciplina[] = [
   "DISPENSADO",
 ];
 
+function parseDecimal(valor: string): number | null {
+  const limpo = valor.trim().replace(",", ".");
+  if (limpo === "") return null;
+  const num = Number(limpo);
+  return Number.isNaN(num) ? null : num;
+}
+
 export function DisciplinaModal({
   open,
   disciplina,
@@ -34,6 +41,8 @@ export function DisciplinaModal({
   const [cargaHoraria, setCargaHoraria] = useState("60");
   const [creditos, setCreditos] = useState("4");
   const [mediaFinal, setMediaFinal] = useState("");
+  const [nota1gq, setNota1gq] = useState("");
+  const [nota2gq, setNota2gq] = useState("");
   const [frequencia, setFrequencia] = useState("");
   const [situacao, setSituacao] = useState<SituacaoDisciplina>("APROVADO");
   const [salvando, setSalvando] = useState(false);
@@ -47,6 +56,8 @@ export function DisciplinaModal({
       setCargaHoraria(String(disciplina.carga_horaria));
       setCreditos(String(disciplina.creditos));
       setMediaFinal(disciplina.media_final !== null ? String(disciplina.media_final) : "");
+      setNota1gq(disciplina.nota_1gq !== null ? String(disciplina.nota_1gq) : "");
+      setNota2gq(disciplina.nota_2gq !== null ? String(disciplina.nota_2gq) : "");
       setFrequencia(disciplina.frequencia !== null ? String(disciplina.frequencia) : "");
       setSituacao(disciplina.situacao);
     } else {
@@ -56,11 +67,22 @@ export function DisciplinaModal({
       setCargaHoraria("60");
       setCreditos("4");
       setMediaFinal("");
+      setNota1gq("");
+      setNota2gq("");
       setFrequencia("95");
       setSituacao("APROVADO");
     }
     setErro(null);
   }, [disciplina, open, periodoPadrao]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleEsc = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleEsc);
+    return () => window.removeEventListener("keydown", handleEsc);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -76,8 +98,10 @@ export function DisciplinaModal({
           periodo: periodo.trim(),
           carga_horaria: Number(cargaHoraria),
           creditos: Number(creditos),
-          media_final: mediaFinal.trim() === "" ? null : Number(mediaFinal),
-          frequencia: frequencia.trim() === "" ? null : Number(frequencia),
+          media_final: parseDecimal(mediaFinal),
+          nota_1gq: parseDecimal(nota1gq),
+          nota_2gq: parseDecimal(nota2gq),
+          frequencia: parseDecimal(frequencia),
           situacao,
         },
         disciplina?.id
@@ -97,19 +121,26 @@ export function DisciplinaModal({
       data-no-drag="true"
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="disciplina-modal-title"
         className="w-full max-w-lg border border-ink bg-paper p-6 sm:p-8"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between border-b border-ink pb-4">
           <div>
             <span className="caption-editorial block">Registro Curricular</span>
-            <h3 className="font-display text-2xl font-bold text-ink">
+            <h3
+              id="disciplina-modal-title"
+              className="font-display text-2xl font-bold text-ink"
+            >
               {disciplina ? "Editar Disciplina" : "Nova Disciplina"}
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label="Fechar modal"
             className="flex h-8 w-8 items-center justify-center border border-ink/25 hover:bg-ink hover:text-paper-light"
           >
             <X className="h-4 w-4" />
@@ -182,10 +213,8 @@ export function DisciplinaModal({
             <label className="block">
               <span className="caption-editorial text-[10px]">Média Final</span>
               <input
-                type="number"
-                min={0}
-                max={10}
-                step={0.1}
+                type="text"
+                inputMode="decimal"
                 value={mediaFinal}
                 onChange={(e) => setMediaFinal(e.target.value)}
                 placeholder="—"
@@ -195,10 +224,8 @@ export function DisciplinaModal({
             <label className="block">
               <span className="caption-editorial text-[10px]">Frequência (%)</span>
               <input
-                type="number"
-                min={0}
-                max={100}
-                step={0.5}
+                type="text"
+                inputMode="decimal"
                 value={frequencia}
                 onChange={(e) => setFrequencia(e.target.value)}
                 placeholder="—"
@@ -220,6 +247,33 @@ export function DisciplinaModal({
               </select>
             </label>
           </div>
+
+          {situacao === "MATRICULADO" && (
+            <div className="grid grid-cols-2 gap-4 border-t border-ink/15 pt-3">
+              <label className="block">
+                <span className="caption-editorial text-[10px]">Nota 1GQ (×2)</span>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={nota1gq}
+                  onChange={(e) => setNota1gq(e.target.value)}
+                  placeholder="—"
+                  className="tabular-nums-mono mt-1 w-full border-b border-ink/40 bg-transparent py-1.5 text-sm text-ink outline-none focus:border-cobalt"
+                />
+              </label>
+              <label className="block">
+                <span className="caption-editorial text-[10px]">Nota 2GQ (×3)</span>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={nota2gq}
+                  onChange={(e) => setNota2gq(e.target.value)}
+                  placeholder="—"
+                  className="tabular-nums-mono mt-1 w-full border-b border-ink/40 bg-transparent py-1.5 text-sm text-ink outline-none focus:border-cobalt"
+                />
+              </label>
+            </div>
+          )}
 
           {erro && (
             <p className="border-l-2 border-editorial pl-3 font-serif text-xs text-editorial">
