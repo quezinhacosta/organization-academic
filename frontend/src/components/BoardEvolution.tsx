@@ -54,11 +54,11 @@ export function BoardEvolution({
   const barWidth = Math.min(54, Math.max(16, stepX * 0.44));
   const compactLabels = serie.length >= 9;
 
-  const linePoints = serie
+  const linePath = serie
     .map((item, idx) => {
       const cx = padLeft + idx * stepX + stepX / 2;
       const cy = toY(item.cr_acumulado);
-      return `${cx},${cy}`;
+      return `${idx === 0 ? "M" : "L"} ${cx} ${cy}`;
     })
     .join(" ");
 
@@ -197,14 +197,14 @@ export function BoardEvolution({
 
                 {/* Linha do CR acumulado */}
                 {serie.length > 1 && (
-                  <motion.polyline
+                  <motion.path
                     initial={{ pathLength: 0, opacity: 0.3 }}
                     animate={{ pathLength: 1, opacity: 1 }}
                     transition={{ duration: 0.7 }}
                     fill="none"
                     stroke="#1E62D0"
                     strokeWidth={2.2}
-                    points={linePoints}
+                    d={linePath}
                   />
                 )}
 
