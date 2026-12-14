@@ -9,7 +9,7 @@ interface BoardOverviewProps {
   resumoCR: ResumoCR;
   criterioCR: CriterioPonderacao;
   onUploadPdf: (file: File) => Promise<void>;
-  onRestoreSeed: () => Promise<void>;
+  onResetProfile: () => Promise<void>;
   onGoToSimulator: () => void;
 }
 
@@ -18,7 +18,7 @@ export function BoardOverview({
   resumoCR,
   criterioCR,
   onUploadPdf,
-  onRestoreSeed,
+  onResetProfile,
   onGoToSimulator,
 }: BoardOverviewProps) {
   const { temporal } = perfil;
@@ -132,7 +132,7 @@ export function BoardOverview({
 
           <PdfUploadZone
             onUpload={onUploadPdf}
-            onRestoreSeed={onRestoreSeed}
+            onResetProfile={onResetProfile}
             fonteDados={perfil.fonte_dados}
           />
         </motion.div>

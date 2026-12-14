@@ -1,32 +1,29 @@
 import { useRef, useState } from "react";
-import { Upload, FileText, RotateCcw, ArrowRight } from "lucide-react";
+import { Upload, FileText, Trash2 } from "lucide-react";
 import { motion } from "framer-motion";
 
 interface PdfUploadZoneProps {
   onUpload: (file: File) => Promise<void>;
-  onRestoreSeed: () => Promise<void>;
+  onResetProfile: () => Promise<void>;
   fonteDados: string;
 }
 
 export function PdfUploadZone({
   onUpload,
-  onRestoreSeed,
+  onResetProfile,
   fonteDados,
 }: PdfUploadZoneProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
     setLoading(true);
     setErro(null);
-    setFeedback(null);
     try {
       await onUpload(file);
-      setFeedback(`Arquivo "${file.name}" importado com sucesso.`);
     } catch (err) {
       setErro(err instanceof Error ? err.message : "Falha ao processar o PDF.");
     } finally {
@@ -34,15 +31,13 @@ export function PdfUploadZone({
     }
   };
 
-  const handleSeed = async () => {
+  const handleReset = async () => {
     setLoading(true);
     setErro(null);
-    setFeedback(null);
     try {
-      await onRestoreSeed();
-      setFeedback("Dados de demonstração UNICAP carregados.");
+      await onResetProfile();
     } catch (err) {
-      setErro(err instanceof Error ? err.message : "Falha ao carregar demonstração.");
+      setErro(err instanceof Error ? err.message : "Falha ao limpar os dados.");
     } finally {
       setLoading(false);
     }
@@ -83,12 +78,12 @@ export function PdfUploadZone({
           <div className="space-y-1.5">
             <span className="caption-editorial flex items-center gap-2 text-ink">
               <FileText className="h-3.5 w-3.5 text-cobalt" />
-              Histórico Escolar · PDF
+              Atualizar Histórico · PDF
             </span>
             <p className="font-serif text-sm text-graphite">
               {loading
-                ? "Processando documento de forma determinística..."
-                : "Arraste o PDF do histórico UNICAP aqui ou clique para selecionar."}
+                ? "Processando documento..."
+                : "Envie um novo PDF para atualizar suas informações."}
             </p>
           </div>
           <motion.div
@@ -104,27 +99,21 @@ export function PdfUploadZone({
         <span className="caption-editorial text-[10px]">
           Origem ativa:{" "}
           <strong className="text-ink">
-            {fonteDados === "pdf" ? "PDF importado" : "Demonstração UNICAP"}
+            {fonteDados === "pdf" ? "PDF importado" : "Cadastro manual"}
           </strong>
         </span>
 
         <button
           type="button"
-          onClick={handleSeed}
+          onClick={() => void handleReset()}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 border border-ink/30 px-3 py-1.5 font-display text-[10px] font-semibold uppercase tracking-[0.14em] text-ink transition-colors hover:bg-ink hover:text-paper-light disabled:opacity-40"
+          className="inline-flex items-center gap-1.5 border border-ink/30 px-3 py-1.5 font-display text-[10px] font-semibold uppercase tracking-[0.14em] text-ink transition-colors hover:border-editorial hover:text-editorial disabled:opacity-40"
         >
-          <RotateCcw className="h-3 w-3" />
-          Restaurar Demo
-          <ArrowRight className="h-3 w-3" />
+          <Trash2 className="h-3 w-3" />
+          Limpar dados
         </button>
       </div>
 
-      {feedback && (
-        <p className="border-l-2 border-botanical pl-3 font-serif text-xs text-botanical">
-          {feedback}
-        </p>
-      )}
       {erro && (
         <p className="border-l-2 border-editorial pl-3 font-serif text-xs text-editorial">
           {erro}
