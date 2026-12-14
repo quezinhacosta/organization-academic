@@ -29,59 +29,82 @@ export default function App() {
   const [simuladas, setSimuladas] = useState<DisciplinaAtualSimulada[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editando, setEditando] = useState<Disciplina | null>(null);
 
   const debounceTimers = useRef<Record<number, number>>({});
+  const criterioRef = useRef<CriterioPonderacao>(criterioCR);
+
+  useEffect(() => {
+    criterioRef.current = criterioCR;
+  }, [criterioCR]);
+
+  const limparTimersPendentes = useCallback(() => {
+    for (const timer of Object.values(debounceTimers.current)) {
+      window.clearTimeout(timer);
+    }
+    debounceTimers.current = {};
+  }, []);
+
+  useEffect(() => () => limparTimersPendentes(), [limparTimersPendentes]);
 
   const {
     containerRef,
     activeIndex,
     progress,
     scrollLeft,
+    isDragging,
     scrollToSlide,
     dragHandlers,
   } = useHorizontalGallery({ totalSlides: TOTAL_SLIDES });
 
-  const carregarTudo = useCallback(
-    async (criterio: CriterioPonderacao = criterioCR) => {
-      try {
-        setErro(null);
-        const [p, cr, lista, atual] = await Promise.all([
-          api.obterPerfil(),
-          api.obterResumoCR(criterio),
-          api.listarDisciplinas(),
-          api.listarSimuladorAtual(),
-        ]);
-        setPerfil(p);
-        setResumoCR(cr);
-        setDisciplinas(lista);
-        setSimuladas(atual);
-      } catch (err) {
-        setErro(
-          err instanceof Error
-            ? err.message
-            : "Não foi possível carregar os dados acadêmicos."
-        );
-      } finally {
-        setCarregando(false);
-      }
-    },
-    [criterioCR]
-  );
+  const carregarTudo = useCallback(async (criterio: CriterioPonderacao) => {
+    try {
+      setErro(null);
+      const [p, cr, lista, atual] = await Promise.all([
+        api.obterPerfil(),
+        api.obterResumoCR(criterio),
+        api.listarDisciplinas(),
+        api.listarSimuladorAtual(),
+      ]);
+      setPerfil(p);
+      setResumoCR(cr);
+      setDisciplinas(lista);
+      setSimuladas(atual);
+    } catch (err) {
+      setErro(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível carregar os dados acadêmicos."
+      );
+    } finally {
+      setCarregando(false);
+    }
+  }, []);
 
   useEffect(() => {
-    void carregarTudo(criterioCR);
-  }, [carregarTudo, criterioCR]);
+    void carregarTudo(criterioRef.current);
+  }, [carregarTudo]);
+
+  const mostrarAviso = useCallback((mensagem: string) => {
+    setAviso(mensagem);
+    window.setTimeout(() => {
+      setAviso((atual) => (atual === mensagem ? null : atual));
+    }, 3500);
+  }, []);
 
   const handleChangeCriterio = async (novo: CriterioPonderacao) => {
+    if (novo === criterioCR) return;
     setCriterioCR(novo);
     try {
       const cr = await api.obterResumoCR(novo);
       setResumoCR(cr);
-    } catch {
-      // erro sera tratado na proxima recarga
+    } catch (err) {
+      mostrarAviso(
+        err instanceof Error ? err.message : "Erro ao recalcular CR."
+      );
     }
   };
 
@@ -90,7 +113,10 @@ export default function App() {
     nota1gq: number | null,
     nota2gq: number | null
   ) => {
-    // Atualizacao otimista instantanea com ticker animado
+    const anteriorSimuladas = simuladas;
+    const anteriorDisciplinas = disciplinas;
+
+    // Atualizacao otimista instantanea nas pranchas 02 e 04
     setSimuladas((prev) =>
       prev.map((item) => {
         if (item.id !== disciplinaId) return item;
@@ -107,19 +133,42 @@ export default function App() {
       })
     );
 
-    // Persiste no backend com pequeno debounce
+    setDisciplinas((prev) =>
+      prev.map((item) =>
+        item.id === disciplinaId
+          ? { ...item, nota_1gq: nota1gq, nota_2gq: nota2gq }
+          : item
+      )
+    );
+
+    // Persiste no backend com debounce e rollback em caso de erro
     window.clearTimeout(debounceTimers.current[disciplinaId]);
     debounceTimers.current[disciplinaId] = window.setTimeout(() => {
-      void api.atualizarNotasSimuladas(disciplinaId, nota1gq, nota2gq);
-    }, 280);
+      void (async () => {
+        try {
+          await api.atualizarNotasSimuladas(disciplinaId, nota1gq, nota2gq);
+          delete debounceTimers.current[disciplinaId];
+        } catch (err) {
+          setSimuladas(anteriorSimuladas);
+          setDisciplinas(anteriorDisciplinas);
+          mostrarAviso(
+            err instanceof Error
+              ? err.message
+              : "Falha ao salvar notas no servidor."
+          );
+        }
+      })();
+    }, 300);
   };
 
   const handleUploadPdf = async (arquivo: File) => {
+    limparTimersPendentes();
     await api.uploadHistorico(arquivo);
     await carregarTudo(criterioCR);
   };
 
   const handleRestoreSeed = async () => {
+    limparTimersPendentes();
     await api.restaurarSeed();
     await carregarTudo(criterioCR);
   };
@@ -128,6 +177,7 @@ export default function App() {
     payload: DisciplinaPayload,
     id?: number
   ) => {
+    limparTimersPendentes();
     if (id !== undefined) {
       await api.atualizarDisciplina(id, payload);
     } else {
@@ -137,8 +187,15 @@ export default function App() {
   };
 
   const handleDeleteDisciplina = async (id: number) => {
-    await api.removerDisciplina(id);
-    await carregarTudo(criterioCR);
+    limparTimersPendentes();
+    try {
+      await api.removerDisciplina(id);
+      await carregarTudo(criterioCR);
+    } catch (err) {
+      mostrarAviso(
+        err instanceof Error ? err.message : "Erro ao remover disciplina."
+      );
+    }
   };
 
   if (carregando) {
@@ -181,8 +238,21 @@ export default function App() {
   const railText = `Ciência da Computação · UNICAP · ${perfil.temporal.periodo_letivo_atual}`;
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-paper text-ink select-none">
+    <div
+      className={`relative h-screen w-screen overflow-hidden bg-paper text-ink ${
+        isDragging ? "select-none" : ""
+      }`}
+    >
       <div className="paper-noise" />
+
+      {aviso && (
+        <div
+          role="alert"
+          className="fixed top-16 right-6 z-50 border border-editorial bg-paper px-4 py-2.5 font-serif text-xs text-editorial shadow-sm"
+        >
+          {aviso}
+        </div>
+      )}
 
       <GalleryHeader
         activeIndex={activeIndex}
@@ -195,7 +265,7 @@ export default function App() {
       <main
         ref={containerRef}
         {...dragHandlers}
-        className="no-scrollbar flex h-screen w-screen cursor-grab overflow-x-auto overflow-y-hidden snap-x snap-mandatory active:cursor-grabbing"
+        className="no-scrollbar flex h-screen w-screen cursor-grab overflow-x-auto overflow-y-hidden active:cursor-grabbing"
       >
         <BoardFrame
           index={0}
