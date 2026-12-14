@@ -1,0 +1,220 @@
+import { useMemo, useState } from "react";
+import { Pencil, Plus, Search, Trash2 } from "lucide-react";
+import type { Disciplina, SituacaoDisciplina } from "../types/academic";
+import { StatusBadge } from "./StatusBadge";
+
+interface BoardArchiveProps {
+  disciplinas: Disciplina[];
+  onCreate: () => void;
+  onEdit: (disciplina: Disciplina) => void;
+  onDelete: (id: number) => Promise<void>;
+}
+
+const FILTROS_SITUACAO: Array<"TODAS" | SituacaoDisciplina> = [
+  "TODAS",
+  "APROVADO",
+  "MATRICULADO",
+  "REPROVADO",
+  "DISPENSADO",
+];
+
+export function BoardArchive({
+  disciplinas,
+  onCreate,
+  onEdit,
+  onDelete,
+}: BoardArchiveProps) {
+  const [busca, setBusca] = useState("");
+  const [filtroSituacao, setFiltroSituacao] = useState<"TODAS" | SituacaoDisciplina>("TODAS");
+  const [filtroPeriodo, setFiltroPeriodo] = useState("TODOS");
+
+  const periodosDisponiveis = useMemo(() => {
+    const unique = Array.from(new Set(disciplinas.map((d) => d.periodo))).sort();
+    return unique;
+  }, [disciplinas]);
+
+  const filtradas = useMemo(() => {
+    const termo = busca.trim().toLowerCase();
+    return disciplinas.filter((d) => {
+      if (filtroSituacao !== "TODAS" && d.situacao !== filtroSituacao) return false;
+      if (filtroPeriodo !== "TODOS" && d.periodo !== filtroPeriodo) return false;
+      if (
+        termo &&
+        !d.nome.toLowerCase().includes(termo) &&
+        !d.codigo.toLowerCase().includes(termo)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [disciplinas, busca, filtroSituacao, filtroPeriodo]);
+
+  const agrupadas = useMemo(() => {
+    const map = new Map<string, Disciplina[]>();
+    for (const d of filtradas) {
+      const lista = map.get(d.periodo) ?? [];
+      lista.push(d);
+      map.set(d.periodo, lista);
+    }
+    return Array.from(map.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+  }, [filtradas]);
+
+  return (
+    <div className="flex h-full flex-col gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-ink pb-4">
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-3">
+            <span className="inline-block h-2 w-6 bg-editorial" />
+            <span className="caption-editorial text-ink">
+              Part. 04 — Arquivo Histórico Completo
+            </span>
+          </div>
+          <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-ink">
+            Catálogo de Disciplinas
+          </h2>
+        </div>
+
+        <button
+          type="button"
+          onClick={onCreate}
+          data-no-drag="true"
+          className="inline-flex items-center gap-2 bg-ink px-4 py-2 font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-paper-light transition-colors hover:bg-cobalt"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          Nova Disciplina
+        </button>
+      </div>
+
+      {/* Barra de busca e filtros */}
+      <div
+        className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/20 pb-3"
+        data-no-drag="true"
+      >
+        <div className="relative flex-1 min-w-[200px] max-w-sm">
+          <Search className="absolute left-0 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-graphite" />
+          <input
+            type="text"
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            placeholder="Buscar por código ou disciplina..."
+            className="w-full border-b border-ink/30 bg-transparent py-1.5 pl-6 font-serif text-sm text-ink outline-none placeholder:text-graphite/60 focus:border-cobalt"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={filtroPeriodo}
+            onChange={(e) => setFiltroPeriodo(e.target.value)}
+            className="border border-ink/30 bg-paper px-2.5 py-1 tabular-nums-mono text-[11px] text-ink outline-none focus:border-cobalt"
+          >
+            <option value="TODOS">Todos os períodos</option>
+            {periodosDisponiveis.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+
+          <div className="flex items-center border border-ink/25 overflow-x-auto">
+            {FILTROS_SITUACAO.map((sit) => (
+              <button
+                key={sit}
+                type="button"
+                onClick={() => setFiltroSituacao(sit)}
+                className={`px-2.5 py-1 font-display text-[10px] font-semibold uppercase tracking-[0.12em] whitespace-nowrap transition-colors ${
+                  filtroSituacao === sit
+                    ? "bg-ink text-paper-light"
+                    : "text-graphite hover:text-ink"
+                }`}
+              >
+                {sit === "TODAS" ? "Todas" : sit}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Lista agrupada por periodo */}
+      <div
+        data-vertical-scroll="true"
+        data-no-drag="true"
+        className="editorial-scroll flex-1 overflow-y-auto pr-2 space-y-6"
+      >
+        {agrupadas.length === 0 ? (
+          <div className="flex h-40 items-center justify-center border border-dashed border-ink/25">
+            <p className="font-serif text-sm italic text-graphite">
+              Nenhuma disciplina corresponde aos filtros selecionados.
+            </p>
+          </div>
+        ) : (
+          agrupadas.map(([periodo, itens]) => (
+            <div key={periodo} className="space-y-1">
+              <div className="sticky top-0 z-10 flex items-center justify-between bg-paper/95 py-1.5 border-b border-ink/30 backdrop-blur-sm">
+                <span className="tabular-nums-mono text-sm font-bold text-ink">
+                  {periodo}
+                </span>
+                <span className="caption-editorial text-[10px]">
+                  {itens.length} {itens.length === 1 ? "disciplina" : "disciplinas"}
+                </span>
+              </div>
+
+              {itens.map((disc) => (
+                <div
+                  key={disc.id}
+                  className="grid grid-cols-12 items-center gap-3 border-b border-ink/10 py-2.5 hover:bg-paper-light/70 transition-colors"
+                >
+                  <span className="col-span-2 sm:col-span-1 tabular-nums-mono text-xs font-semibold text-graphite">
+                    {disc.codigo}
+                  </span>
+                  <span className="col-span-6 sm:col-span-5 font-display text-sm font-medium text-ink truncate">
+                    {disc.nome}
+                  </span>
+                  <span className="hidden sm:block sm:col-span-1 tabular-nums-mono text-xs text-graphite text-right">
+                    {disc.carga_horaria}h
+                  </span>
+                  <span className="hidden sm:block sm:col-span-1 tabular-nums-mono text-xs text-graphite text-right">
+                    {disc.creditos}cr
+                  </span>
+                  <span className="col-span-2 sm:col-span-1 tabular-nums-mono text-sm font-semibold text-ink text-right">
+                    {disc.media_final !== null ? disc.media_final.toFixed(1) : "—"}
+                  </span>
+                  <div className="hidden md:flex md:col-span-2 justify-end">
+                    <StatusBadge label={disc.situacao} tone={disc.situacao} />
+                  </div>
+                  <div className="col-span-2 sm:col-span-1 flex items-center justify-end gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onEdit(disc)}
+                      aria-label={`Editar ${disc.nome}`}
+                      className="p-1 text-graphite hover:text-ink transition-colors"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void onDelete(disc.id)}
+                      aria-label={`Remover ${disc.nome}`}
+                      className="p-1 text-graphite hover:text-editorial transition-colors"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ))
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink/15 pt-2.5">
+        <span className="caption-editorial text-[10px]">
+          Exibindo <strong className="tabular-nums-mono text-ink">{filtradas.length}</strong> de{" "}
+          <strong className="tabular-nums-mono text-ink">{disciplinas.length}</strong> registros
+        </span>
+        <span className="font-serif text-xs italic text-graphite">
+          Alterações manuais recalculam imediatamente o CR e a integralização.
+        </span>
+      </div>
+    </div>
+  );
+}
