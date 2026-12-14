@@ -1,0 +1,66 @@
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.models.disciplina import Disciplina
+from app.models.estudante import Estudante
+from app.services.pdf_parser import parsear_pdf_historico
+
+router = APIRouter(prefix="/api/historico", tags=["Histórico"])
+
+
+@router.post("/upload")
+async def upload_historico_pdf(
+    arquivo: UploadFile = File(...),
+    db: Session = Depends(get_db),
+) -> dict:
+    if not arquivo.filename or not arquivo.filename.lower().endswith(".pdf"):
+        raise HTTPException(
+            status_code=400,
+            detail="Envie um arquivo PDF válido do histórico escolar.",
+        )
+
+    conteudo = await arquivo.read()
+    if not conteudo:
+        raise HTTPException(status_code=400, detail="O arquivo PDF enviado está vazio.")
+
+    extraido = parsear_pdf_historico(conteudo)
+    if not extraido.disciplinas:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "Não foi possível identificar disciplinas no PDF com o formato esperado. "
+                "Você pode usar o modo demonstração ou cadastrar manualmente."
+            ),
+        )
+
+    db.query(Disciplina).delete()
+    db.query(Estudante).delete()
+    db.commit()
+
+    estudante = Estudante(
+        nome=extraido.nome,
+        matricula=extraido.matricula,
+        curso=extraido.curso,
+        instituicao=extraido.instituicao,
+        semestre_ingresso=extraido.semestre_ingresso,
+        carga_horaria_total=extraido.carga_horaria_total,
+        creditos_total=extraido.creditos_total,
+        fonte_dados="pdf",
+    )
+    db.add(estudante)
+    db.flush()
+
+    for disc in extraido.disciplinas:
+        db.add(Disciplina(estudante_id=estudante.id, **disc.model_dump()))
+
+    db.commit()
+    db.refresh(estudante)
+
+    return {
+        "mensagem": "Histórico importado com sucesso.",
+        "estudante": estudante.nome,
+        "matricula": estudante.matricula,
+        "semestre_ingresso": estudante.semestre_ingresso,
+        "disciplinas_importadas": len(extraido.disciplinas),
+    }
