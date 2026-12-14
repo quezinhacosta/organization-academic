@@ -17,6 +17,7 @@ Interface construída como uma **galeria editorial minimalista horizontal (`100v
 ## Execução Local
 
 ### Backend
+Execute dentro da pasta `backend/` (não na pasta `frontend/`):
 ```bash
 cd backend
 python3 -m venv .venv
