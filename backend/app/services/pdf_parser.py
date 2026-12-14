@@ -18,26 +18,26 @@ from app.services.temporal import determinar_semestre_atual
 
 logger = logging.getLogger(__name__)
 
-# Corta o valor antes de outro rotulo vizinho na mesma linha (ex: "Nome: Joao Matricula: 123")
+# Corta o valor no fim da linha OU antes de outro rotulo vizinho na mesma linha
 _PROXIMO_ROTULO = (
-    r"(?=\s+(?:Matr[ií]cula|RA|CPF|Curso|Ingresso|Per[ií]odo|Turno|RG|Data|Emitido|Campus)\s*:|$)"
+    r"(?=\s+(?:Matr[ií]cula|RA|CPF|Curso|Ingresso|Per[ií]odo|Turno|RG|Data|Emitido|Campus|Grau|Modalidade|Situa[cç][aã]o|Filia[cç][aã]o|Naturalidade|Nacionalidade|E-?mail)\s*:|\r?\n|$)"
 )
 _NOME_RE = re.compile(
-    rf"(?:Aluno(?:\(a\))?|Estudante|Nome(?:\s+Completo)?)\s*:?\s+([^\n]+?){_PROXIMO_ROTULO}",
-    re.IGNORECASE,
+    rf"(?:^|\s)(?:Aluno(?:\(a\))?|Estudante|Nome(?:\s+Completo)?)(?!\s+(?:da|do|de)\s+(?:disciplina|curso|professor|turma|mat[eé]ria|componente|pai|m[aã]e|mae|institui[cç][aã]o|faculdade))(?:\s*:\s*|[ \t]+)([^\n:]+?){_PROXIMO_ROTULO}",
+    re.IGNORECASE | re.MULTILINE,
 )
 _MATRICULA_RE = re.compile(
     r"(?:Matr[ií]cula|RA|Registro\s+Acad[eê]mico)\s*:?\s*([0-9][0-9A-Za-z.\-/]{4,})",
-    re.IGNORECASE,
+    re.IGNORECASE | re.MULTILINE,
 )
 _CURSO_RE = re.compile(
-    rf"Curso\s*:?\s+([^\n]+?){_PROXIMO_ROTULO}",
-    re.IGNORECASE,
+    rf"(?:^|\s)Curso(?:\s*:\s*|[ \t]+)([^\n:]+?){_PROXIMO_ROTULO}",
+    re.IGNORECASE | re.MULTILINE,
 )
 _INGRESSO_RE = re.compile(
     r"(?:Ingresso|Per[ií]odo\s+de\s+Ingresso|Ano/?Semestre\s+de\s+Ingresso|Admiss[aã]o)"
-    r"[^\d\n]{0,30}(\d{4})[./\-](\d)\b",
-    re.IGNORECASE,
+    r"[^\d\n]{0,30}(?:(\d{4})[./\-]?([12])[ºo°]?|([12])[ºo°]?[./\-](\d{4}))\b",
+    re.IGNORECASE | re.MULTILINE,
 )
 _CH_TOTAL_RE = re.compile(
     r"(?:Carga\s+Hor[aá]ria\s+(?:Total|Exigida|M[ií]nima)|CH\s+Exigida)\s*:?\s*(\d{3,4})\s*(?:h|hs)?",
@@ -181,21 +181,35 @@ def _mapear_colunas_cabecalho(linha: list[str | None]) -> dict[str, int] | None:
         if not celula:
             continue
         limpo = _sem_acentos(celula)
-        if "periodo" in limpo or "semestre" in limpo or limpo == "ano/sem":
+        if "periodo" in limpo or "semestre" in limpo or limpo in ("ano/sem", "ano/per", "per."):
             mapa.setdefault("periodo", idx)
         elif limpo in ("cod", "cod.", "codigo") or limpo.startswith("cod"):
             mapa.setdefault("codigo", idx)
-        elif "disciplina" in limpo or "componente" in limpo or limpo == "nome":
+        elif (
+            "disciplina" in limpo
+            or "componente" in limpo
+            or limpo in ("nome", "disc", "disc.", "comp", "comp.")
+        ):
             mapa.setdefault("nome", idx)
         elif limpo in ("ch", "c.h.", "c.h") or "carga" in limpo:
             mapa.setdefault("ch", idx)
         elif "cred" in limpo or limpo == "cr":
             mapa.setdefault("creditos", idx)
-        elif "media" in limpo or "nota" in limpo or "conceito" in limpo:
+        elif (
+            "media" in limpo
+            or "nota" in limpo
+            or "conceito" in limpo
+            or limpo in ("med", "med.", "nf", "mf")
+        ):
             mapa.setdefault("media", idx)
         elif "freq" in limpo or "assid" in limpo:
             mapa.setdefault("freq", idx)
-        elif "situa" in limpo or "result" in limpo or "status" in limpo:
+        elif (
+            "situa" in limpo
+            or "result" in limpo
+            or "status" in limpo
+            or limpo in ("sit", "sit.", "res", "res.")
+        ):
             mapa.setdefault("situacao", idx)
 
     if "nome" in mapa and ("situacao" in mapa or "media" in mapa or "ch" in mapa):
@@ -335,7 +349,54 @@ def _parsear_linhas(
     return mapa, ignoradas
 
 
-def extrair_metadados_texto(texto: str) -> tuple[dict[str, str | int], list[str]]:
+def _valor_na_linha_seguinte(linhas: list[str], rotulos: tuple[str, ...]) -> str:
+    for i, linha in enumerate(linhas[:-1]):
+        limpo = _sem_acentos(linha).rstrip(":")
+        if limpo in rotulos:
+            candidato = linhas[i + 1].strip()
+            if candidato and ":" not in candidato and len(candidato) <= 120:
+                return candidato
+    return ""
+
+
+def _extrair_metadados_tabelas(
+    tabelas: list[list[list[str | None]]],
+) -> dict[str, str]:
+    encontrados: dict[str, str] = {}
+    for tabela in tabelas:
+        for r_idx, linha in enumerate(tabela):
+            if not linha:
+                continue
+            for c_idx, celula in enumerate(linha):
+                if not celula:
+                    continue
+                limpo = _sem_acentos(str(celula)).rstrip(":")
+                vizinho = ""
+                if c_idx + 1 < len(linha) and linha[c_idx + 1]:
+                    vizinho = re.sub(r"\s+", " ", str(linha[c_idx + 1])).strip()
+                abaixo = ""
+                if r_idx + 1 < len(tabela) and tabela[r_idx + 1] and c_idx < len(tabela[r_idx + 1]) and tabela[r_idx + 1][c_idx]:
+                    abaixo = re.sub(r"\s+", " ", str(tabela[r_idx + 1][c_idx])).strip()
+
+                if "nome" not in encontrados and limpo in ("aluno", "aluno(a)", "estudante", "nome", "nome completo"):
+                    val = vizinho if (vizinho and ":" not in vizinho and len(vizinho) >= 3) else abaixo
+                    if val and len(val) >= 3 and not val.isdigit():
+                        encontrados["nome"] = val
+                elif "matricula" not in encontrados and limpo in ("matricula", "ra", "registro academico"):
+                    val = vizinho or abaixo
+                    if val and any(ch.isdigit() for ch in val):
+                        encontrados["matricula"] = val
+                elif "curso" not in encontrados and limpo == "curso":
+                    val = vizinho or abaixo
+                    if val and len(val) >= 3:
+                        encontrados["curso"] = val
+    return encontrados
+
+
+def extrair_metadados_texto(
+    texto: str,
+    tabelas: list[list[list[str | None]]] | None = None,
+) -> tuple[dict[str, str | int], list[str]]:
     faltantes: list[str] = []
     nome_match = _NOME_RE.search(texto)
     mat_match = _MATRICULA_RE.search(texto)
@@ -344,26 +405,46 @@ def extrair_metadados_texto(texto: str) -> tuple[dict[str, str | int], list[str]
     ch_total_match = _CH_TOTAL_RE.search(texto)
     cred_total_match = _CRED_TOTAL_RE.search(texto)
 
-    if not nome_match:
+    linhas = [ln.strip() for ln in texto.splitlines() if ln.strip()]
+    meta_tab = _extrair_metadados_tabelas(tabelas or [])
+
+    nome = nome_match.group(1).strip() if nome_match else ""
+    if not nome or _sem_acentos(nome) in ("regular", "ativo", "especial", "vinculado"):
+        nome = meta_tab.get("nome") or _valor_na_linha_seguinte(
+            linhas, ("aluno", "aluno(a)", "estudante", "nome", "nome completo")
+        )
+
+    matricula = mat_match.group(1).strip() if mat_match else ""
+    if not matricula:
+        matricula = meta_tab.get("matricula") or _valor_na_linha_seguinte(
+            linhas, ("matricula", "ra", "registro academico")
+        )
+
+    curso = curso_match.group(1).strip() if curso_match else ""
+    if not curso:
+        curso = meta_tab.get("curso") or _valor_na_linha_seguinte(linhas, ("curso",))
+
+    if not nome:
         faltantes.append("nome")
-    if not mat_match:
+    if not matricula:
         faltantes.append("matricula")
-    if not curso_match:
+    if not curso:
         faltantes.append("curso")
     if not ing_match:
         faltantes.append("semestre_ingresso")
 
     ano, sem = determinar_semestre_atual()
-    ingresso = (
-        f"{ing_match.group(1)}.{ing_match.group(2)}"
-        if ing_match and ing_match.group(2) in ("1", "2")
-        else f"{ano}.{sem}"
-    )
+    ingresso = f"{ano}.{sem}"
+    if ing_match:
+        if ing_match.group(1) and ing_match.group(2):
+            ingresso = f"{ing_match.group(1)}.{ing_match.group(2)}"
+        elif ing_match.group(3) and ing_match.group(4):
+            ingresso = f"{ing_match.group(4)}.{ing_match.group(3)}"
 
     meta: dict[str, str | int] = {
-        "nome": nome_match.group(1).strip() if nome_match else "",
-        "matricula": mat_match.group(1).strip() if mat_match else "",
-        "curso": curso_match.group(1).strip() if curso_match else DEFAULT_CURSO,
+        "nome": nome,
+        "matricula": matricula,
+        "curso": curso or DEFAULT_CURSO,
         "semestre_ingresso": ingresso,
         "carga_horaria_total": (
             int(ch_total_match.group(1))
@@ -430,7 +511,7 @@ def parsear_texto_historico(texto: str) -> HistoricoExtraido:
 
 def parsear_pdf_historico(conteudo_pdf: bytes) -> HistoricoExtraido:
     extracao = extrair_conteudo_pdf(conteudo_pdf)
-    meta, faltantes = extrair_metadados_texto(extracao.texto)
+    meta, faltantes = extrair_metadados_texto(extracao.texto, extracao.tabelas)
 
     if extracao.protegido_senha or extracao.parece_escaneado:
         return _montar_historico(
