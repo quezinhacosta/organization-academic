@@ -14,10 +14,12 @@ export function BoardEvolution({
   onChangeCriterio,
 }: BoardEvolutionProps) {
   const serie = resumoCR.evolucao_semestres;
-  const melhorSemestre = serie.reduce(
-    (best, cur) => (cur.cr_semestre > best.cr_semestre ? cur : best),
-    serie[0] ?? { periodo: "—", cr_semestre: 0, cr_acumulado: 0, carga_horaria_semestre: 0, creditos_semestre: 0, disciplinas_consideradas: 0 }
-  );
+  const melhorSemestre =
+    serie.length > 0
+      ? serie.reduce((best, cur) =>
+          cur.cr_semestre > best.cr_semestre ? cur : best
+        )
+      : null;
 
   // Dimensoes do grafico suico SVG
   const width = 760;
@@ -25,19 +27,32 @@ export function BoardEvolution({
   const padLeft = 42;
   const padRight = 24;
   const padTop = 26;
-  const padBottom = 42;
+  const padBottom = 46;
   const plotW = width - padLeft - padRight;
   const plotH = height - padTop - padBottom;
 
-  const yMin = 5;
+  const menorValor =
+    serie.length > 0
+      ? Math.min(...serie.flatMap((s) => [s.cr_semestre, s.cr_acumulado]))
+      : 5;
+  const yMin = menorValor < 5 ? Math.max(0, Math.floor(menorValor - 0.5)) : 5;
   const yMax = 10;
+  const ticks: number[] = [];
+  const tickStep = yMax - yMin > 6 ? 2 : 1;
+  for (let t = yMin; t <= yMax; t += tickStep) {
+    ticks.push(t);
+  }
+  if (!ticks.includes(7)) ticks.push(7);
+  ticks.sort((a, b) => a - b);
+
   const toY = (val: number) => {
     const clamped = Math.max(yMin, Math.min(yMax, val));
     return padTop + ((yMax - clamped) / (yMax - yMin)) * plotH;
   };
 
   const stepX = serie.length > 0 ? plotW / serie.length : plotW;
-  const barWidth = Math.min(54, Math.max(24, stepX * 0.44));
+  const barWidth = Math.min(54, Math.max(16, stepX * 0.44));
+  const compactLabels = serie.length >= 9;
 
   const linePoints = serie
     .map((item, idx) => {
@@ -109,7 +124,7 @@ export function BoardEvolution({
                 aria-label="Gráfico de evolução do Coeficiente de Rendimento por semestre"
               >
                 {/* Linhas de grade horizontais */}
-                {[5, 6, 7, 8, 9, 10].map((tick) => {
+                {ticks.map((tick) => {
                   const y = toY(tick);
                   const isMeta = tick === 7;
                   return (
@@ -157,15 +172,22 @@ export function BoardEvolution({
                         x={cx}
                         y={topY - 7}
                         textAnchor="middle"
-                        className="fill-ink font-mono text-[10px] font-semibold"
+                        className={`fill-ink font-mono font-semibold ${
+                          compactLabels ? "text-[8.5px]" : "text-[10px]"
+                        }`}
                       >
-                        {item.cr_semestre.toFixed(2)}
+                        {item.cr_semestre.toFixed(compactLabels ? 1 : 2)}
                       </text>
                       <text
                         x={cx}
                         y={height - 14}
                         textAnchor="middle"
-                        className="fill-graphite font-mono text-[10px]"
+                        transform={
+                          compactLabels ? `rotate(-25 ${cx} ${height - 14})` : undefined
+                        }
+                        className={`fill-graphite font-mono ${
+                          compactLabels ? "text-[8.5px]" : "text-[10px]"
+                        }`}
                       >
                         {item.periodo}
                       </text>
@@ -236,10 +258,12 @@ export function BoardEvolution({
                 Melhor Semestre
               </span>
               <span className="tabular-nums-mono text-lg font-bold text-ink">
-                {melhorSemestre.periodo}
+                {melhorSemestre ? melhorSemestre.periodo : "—"}
               </span>
               <span className="block tabular-nums-mono text-xs text-botanical">
-                CR {melhorSemestre.cr_semestre.toFixed(2)}
+                {melhorSemestre
+                  ? `CR ${melhorSemestre.cr_semestre.toFixed(2)}`
+                  : "Sem dados"}
               </span>
             </div>
             <div>
