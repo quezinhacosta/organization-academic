@@ -42,7 +42,12 @@ def criar_disciplina(
 ) -> Disciplina:
     estudante = obter_ou_criar_estudante_padrao(db)
     dados = payload.model_dump()
-    if dados["media_final"] is None and dados["nota_1gq"] is not None and dados["nota_2gq"] is not None:
+    if (
+        dados["situacao"] != SituacaoDisciplina.MATRICULADO
+        and dados["media_final"] is None
+        and dados["nota_1gq"] is not None
+        and dados["nota_2gq"] is not None
+    ):
         dados["media_final"] = calcular_media_ponderada(dados["nota_1gq"], dados["nota_2gq"])
     disciplina = Disciplina(estudante_id=estudante.id, **dados)
     db.add(disciplina)
