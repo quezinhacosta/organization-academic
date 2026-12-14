@@ -5,8 +5,11 @@ import { BoardFrame } from "./components/BoardFrame";
 import { BoardOverview } from "./components/BoardOverview";
 import { BoardSimulator } from "./components/BoardSimulator";
 import { DisciplinaModal } from "./components/DisciplinaModal";
+import { ExtractionLoadingScreen } from "./components/ExtractionLoadingScreen";
 import { GalleryFooter } from "./components/GalleryFooter";
 import { GalleryHeader } from "./components/GalleryHeader";
+import { MissingInfoScreen } from "./components/MissingInfoScreen";
+import { OnboardingUploadScreen } from "./components/OnboardingUploadScreen";
 import { useHorizontalGallery } from "./hooks/useHorizontalGallery";
 import { api } from "./lib/api";
 import { simularNotasLocal } from "./lib/calculos";
@@ -16,19 +19,26 @@ import type {
   DisciplinaAtualSimulada,
   DisciplinaPayload,
   PerfilEstudante,
+  PerfilEstudanteUpdate,
   ResumoCR,
 } from "./types/academic";
 
 const TOTAL_SLIDES = 4;
 
+type EtapaFluxo = "carregando" | "onboarding" | "extraindo" | "faltantes" | "galeria";
+
 export default function App() {
+  const [etapa, setEtapa] = useState<EtapaFluxo>("carregando");
+  const [nomeArquivoAtual, setNomeArquivoAtual] = useState<string | undefined>(undefined);
+  const [camposFaltantes, setCamposFaltantes] = useState<string[]>([]);
+  const [erroUpload, setErroUpload] = useState<string | null>(null);
+
   const [criterioCR, setCriterioCR] = useState<CriterioPonderacao>("carga_horaria");
   const [perfil, setPerfil] = useState<PerfilEstudante | null>(null);
   const [resumoCR, setResumoCR] = useState<ResumoCR | null>(null);
   const [disciplinas, setDisciplinas] = useState<Disciplina[]>([]);
   const [simuladas, setSimuladas] = useState<DisciplinaAtualSimulada[]>([]);
-  const [carregando, setCarregando] = useState(true);
-  const [erro, setErro] = useState<string | null>(null);
+  const [erroConexao, setErroConexao] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -60,33 +70,47 @@ export default function App() {
     dragHandlers,
   } = useHorizontalGallery({ totalSlides: TOTAL_SLIDES });
 
-  const carregarTudo = useCallback(async (criterio: CriterioPonderacao) => {
-    try {
-      setErro(null);
-      const [p, cr, lista, atual] = await Promise.all([
-        api.obterPerfil(),
-        api.obterResumoCR(criterio),
-        api.listarDisciplinas(),
-        api.listarSimuladorAtual(),
-      ]);
-      setPerfil(p);
-      setResumoCR(cr);
-      setDisciplinas(lista);
-      setSimuladas(atual);
-    } catch (err) {
-      setErro(
-        err instanceof Error
-          ? err.message
-          : "Não foi possível carregar os dados acadêmicos."
-      );
-    } finally {
-      setCarregando(false);
+  const carregarDados = useCallback(async (criterio: CriterioPonderacao) => {
+    const p = await api.obterPerfil();
+    if (!p) {
+      setPerfil(null);
+      setResumoCR(null);
+      setDisciplinas([]);
+      setSimuladas([]);
+      return null;
     }
+
+    const [cr, lista, atual] = await Promise.all([
+      api.obterResumoCR(criterio),
+      api.listarDisciplinas(),
+      api.listarSimuladorAtual(),
+    ]);
+    setPerfil(p);
+    setResumoCR(cr);
+    setDisciplinas(lista);
+    setSimuladas(atual);
+    return p;
   }, []);
 
+  const inicializar = useCallback(async () => {
+    try {
+      setErroConexao(null);
+      setEtapa("carregando");
+      const p = await carregarDados(criterioRef.current);
+      setEtapa(p ? "galeria" : "onboarding");
+    } catch (err) {
+      setErroConexao(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível conectar ao servidor."
+      );
+      setEtapa("onboarding");
+    }
+  }, [carregarDados]);
+
   useEffect(() => {
-    void carregarTudo(criterioRef.current);
-  }, [carregarTudo]);
+    void inicializar();
+  }, [inicializar]);
 
   const mostrarAviso = useCallback((mensagem: string) => {
     setAviso(mensagem);
@@ -116,7 +140,6 @@ export default function App() {
     const anteriorSimuladas = simuladas;
     const anteriorDisciplinas = disciplinas;
 
-    // Atualizacao otimista instantanea nas pranchas 02 e 04
     setSimuladas((prev) =>
       prev.map((item) => {
         if (item.id !== disciplinaId) return item;
@@ -141,7 +164,6 @@ export default function App() {
       )
     );
 
-    // Persiste no backend com debounce e rollback em caso de erro
     window.clearTimeout(debounceTimers.current[disciplinaId]);
     debounceTimers.current[disciplinaId] = window.setTimeout(() => {
       void (async () => {
@@ -163,14 +185,65 @@ export default function App() {
 
   const handleUploadPdf = async (arquivo: File) => {
     limparTimersPendentes();
-    await api.uploadHistorico(arquivo);
-    await carregarTudo(criterioCR);
+    setErroUpload(null);
+    setNomeArquivoAtual(arquivo.name);
+    setEtapa("extraindo");
+
+    try {
+      const resposta = await api.uploadHistorico(arquivo);
+      await carregarDados(criterioCR);
+
+      if (resposta.campos_faltantes.length > 0) {
+        setCamposFaltantes(resposta.campos_faltantes);
+        setEtapa("faltantes");
+      } else {
+        setCamposFaltantes([]);
+        setEtapa("galeria");
+        scrollToSlide(0);
+      }
+    } catch (err) {
+      const mensagem =
+        err instanceof Error ? err.message : "Falha ao processar o PDF.";
+      setErroUpload(mensagem);
+      setEtapa(perfil ? "galeria" : "onboarding");
+      if (perfil) {
+        mostrarAviso(mensagem);
+      }
+    }
   };
 
-  const handleRestoreSeed = async () => {
+  const handleStartManual = async () => {
+    setErroUpload(null);
+    try {
+      await api.atualizarPerfil({});
+      await carregarDados(criterioCR);
+      setCamposFaltantes(["nome", "matricula", "semestre_ingresso", "disciplinas"]);
+      setEtapa("faltantes");
+    } catch (err) {
+      setErroUpload(
+        err instanceof Error ? err.message : "Não foi possível iniciar manualmente."
+      );
+    }
+  };
+
+  const handleSaveMissingInfo = async (payload: PerfilEstudanteUpdate) => {
+    await api.atualizarPerfil(payload);
+    await carregarDados(criterioCR);
+    setCamposFaltantes([]);
+    setEtapa("galeria");
+    scrollToSlide(0);
+  };
+
+  const handleResetProfile = async () => {
     limparTimersPendentes();
-    await api.restaurarSeed();
-    await carregarTudo(criterioCR);
+    await api.limparPerfil();
+    setPerfil(null);
+    setResumoCR(null);
+    setDisciplinas([]);
+    setSimuladas([]);
+    setCamposFaltantes([]);
+    setErroUpload(null);
+    setEtapa("onboarding");
   };
 
   const handleSaveDisciplina = async (
@@ -183,14 +256,14 @@ export default function App() {
     } else {
       await api.criarDisciplina(payload);
     }
-    await carregarTudo(criterioCR);
+    await carregarDados(criterioCR);
   };
 
   const handleDeleteDisciplina = async (id: number) => {
     limparTimersPendentes();
     try {
       await api.removerDisciplina(id);
-      await carregarTudo(criterioCR);
+      await carregarDados(criterioCR);
     } catch (err) {
       mostrarAviso(
         err instanceof Error ? err.message : "Erro ao remover disciplina."
@@ -198,19 +271,33 @@ export default function App() {
     }
   };
 
-  if (carregando) {
+  if (etapa === "carregando") {
     return (
       <div className="flex h-screen w-screen flex-col items-center justify-center bg-paper text-ink">
         <div className="paper-noise" />
         <span className="caption-editorial mb-3">UNICAP · Ciência da Computação</span>
         <p className="font-display text-2xl font-bold tracking-tight">
-          Carregando galeria acadêmica...
+          Verificando registros acadêmicos...
         </p>
       </div>
     );
   }
 
-  if (erro || !perfil || !resumoCR) {
+  if (etapa === "extraindo") {
+    return <ExtractionLoadingScreen nomeArquivo={nomeArquivoAtual} />;
+  }
+
+  if (etapa === "onboarding" || (!perfil && !erroConexao)) {
+    return (
+      <OnboardingUploadScreen
+        onSelectPdf={(file) => void handleUploadPdf(file)}
+        onStartManual={() => void handleStartManual()}
+        erro={erroUpload}
+      />
+    );
+  }
+
+  if (erroConexao && !perfil) {
     return (
       <div className="flex h-screen w-screen flex-col items-center justify-center bg-paper px-6 text-center text-ink">
         <div className="paper-noise" />
@@ -219,14 +306,11 @@ export default function App() {
           Servidor FastAPI indisponível
         </h1>
         <p className="font-serif text-sm text-graphite max-w-md mb-6">
-          {erro ?? "Verifique se o backend está em execução em http://127.0.0.1:8000."}
+          {erroConexao}
         </p>
         <button
           type="button"
-          onClick={() => {
-            setCarregando(true);
-            void carregarTudo(criterioCR);
-          }}
+          onClick={() => void inicializar()}
           className="bg-ink px-5 py-2.5 font-display text-xs font-semibold uppercase tracking-[0.15em] text-paper-light hover:bg-cobalt"
         >
           Tentar novamente
@@ -235,7 +319,25 @@ export default function App() {
     );
   }
 
-  const railText = `Ciência da Computação · UNICAP · ${perfil.temporal.periodo_letivo_atual}`;
+  if (etapa === "faltantes" && perfil) {
+    return (
+      <MissingInfoScreen
+        perfil={perfil}
+        camposFaltantes={camposFaltantes}
+        onSave={handleSaveMissingInfo}
+        onSkip={() => {
+          setEtapa("galeria");
+          scrollToSlide(0);
+        }}
+      />
+    );
+  }
+
+  if (!perfil || !resumoCR) {
+    return null;
+  }
+
+  const railText = `${perfil.curso} · UNICAP · ${perfil.temporal.periodo_letivo_atual}`;
 
   return (
     <div
@@ -279,7 +381,7 @@ export default function App() {
             resumoCR={resumoCR}
             criterioCR={criterioCR}
             onUploadPdf={handleUploadPdf}
-            onRestoreSeed={handleRestoreSeed}
+            onResetProfile={handleResetProfile}
             onGoToSimulator={() => scrollToSlide(1)}
           />
         </BoardFrame>
