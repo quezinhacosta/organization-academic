@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { calcularMediaUNICAP } from "../lib/calculos";
 import type { Disciplina, SituacaoDisciplina } from "../types/academic";
 import { StatusBadge } from "./StatusBadge";
 
@@ -18,6 +19,13 @@ const FILTROS_SITUACAO: Array<"TODAS" | SituacaoDisciplina> = [
   "DISPENSADO",
 ];
 
+function normalizarTexto(valor: string): string {
+  return valor
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
 export function BoardArchive({
   disciplinas,
   onCreate,
@@ -27,6 +35,7 @@ export function BoardArchive({
   const [busca, setBusca] = useState("");
   const [filtroSituacao, setFiltroSituacao] = useState<"TODAS" | SituacaoDisciplina>("TODAS");
   const [filtroPeriodo, setFiltroPeriodo] = useState("TODOS");
+  const [confirmarExclusaoId, setConfirmarExclusaoId] = useState<number | null>(null);
 
   const periodosDisponiveis = useMemo(() => {
     const unique = Array.from(new Set(disciplinas.map((d) => d.periodo))).sort();
@@ -34,14 +43,14 @@ export function BoardArchive({
   }, [disciplinas]);
 
   const filtradas = useMemo(() => {
-    const termo = busca.trim().toLowerCase();
+    const termo = normalizarTexto(busca.trim());
     return disciplinas.filter((d) => {
       if (filtroSituacao !== "TODAS" && d.situacao !== filtroSituacao) return false;
       if (filtroPeriodo !== "TODOS" && d.periodo !== filtroPeriodo) return false;
       if (
         termo &&
-        !d.nome.toLowerCase().includes(termo) &&
-        !d.codigo.toLowerCase().includes(termo)
+        !normalizarTexto(d.nome).includes(termo) &&
+        !normalizarTexto(d.codigo).includes(termo)
       ) {
         return false;
       }
@@ -134,6 +143,17 @@ export function BoardArchive({
         </div>
       </div>
 
+      {/* Cabecalho de colunas */}
+      <div className="grid grid-cols-12 items-center gap-3 pr-2 caption-editorial text-[9.5px] border-b border-ink/15 pb-1.5">
+        <span className="col-span-2 sm:col-span-1">Código</span>
+        <span className="col-span-6 sm:col-span-5">Disciplina</span>
+        <span className="hidden sm:block sm:col-span-1 text-right">CH</span>
+        <span className="hidden sm:block sm:col-span-1 text-right">Créd.</span>
+        <span className="col-span-2 sm:col-span-1 text-right">Média</span>
+        <span className="hidden md:block md:col-span-2 text-right">Situação</span>
+        <span className="col-span-2 sm:col-span-1 text-right">Ações</span>
+      </div>
+
       {/* Lista agrupada por periodo */}
       <div
         data-vertical-scroll="true"
@@ -158,49 +178,89 @@ export function BoardArchive({
                 </span>
               </div>
 
-              {itens.map((disc) => (
-                <div
-                  key={disc.id}
-                  className="grid grid-cols-12 items-center gap-3 border-b border-ink/10 py-2.5 hover:bg-paper-light/70 transition-colors"
-                >
-                  <span className="col-span-2 sm:col-span-1 tabular-nums-mono text-xs font-semibold text-graphite">
-                    {disc.codigo}
-                  </span>
-                  <span className="col-span-6 sm:col-span-5 font-display text-sm font-medium text-ink truncate">
-                    {disc.nome}
-                  </span>
-                  <span className="hidden sm:block sm:col-span-1 tabular-nums-mono text-xs text-graphite text-right">
-                    {disc.carga_horaria}h
-                  </span>
-                  <span className="hidden sm:block sm:col-span-1 tabular-nums-mono text-xs text-graphite text-right">
-                    {disc.creditos}cr
-                  </span>
-                  <span className="col-span-2 sm:col-span-1 tabular-nums-mono text-sm font-semibold text-ink text-right">
-                    {disc.media_final !== null ? disc.media_final.toFixed(1) : "—"}
-                  </span>
-                  <div className="hidden md:flex md:col-span-2 justify-end">
-                    <StatusBadge label={disc.situacao} tone={disc.situacao} />
-                  </div>
-                  <div className="col-span-2 sm:col-span-1 flex items-center justify-end gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => onEdit(disc)}
-                      aria-label={`Editar ${disc.nome}`}
-                      className="p-1 text-graphite hover:text-ink transition-colors"
+              {itens.map((disc) => {
+                const mediaPrevia =
+                  disc.media_final === null &&
+                  disc.nota_1gq !== null &&
+                  disc.nota_2gq !== null
+                    ? calcularMediaUNICAP(disc.nota_1gq, disc.nota_2gq)
+                    : null;
+                const mediaExibida = disc.media_final ?? mediaPrevia;
+                const confirmando = confirmarExclusaoId === disc.id;
+
+                return (
+                  <div
+                    key={disc.id}
+                    className="grid grid-cols-12 items-center gap-3 border-b border-ink/10 py-2.5 hover:bg-paper-light/70 transition-colors"
+                  >
+                    <span className="col-span-2 sm:col-span-1 tabular-nums-mono text-xs font-semibold text-graphite">
+                      {disc.codigo}
+                    </span>
+                    <span className="col-span-6 sm:col-span-5 font-display text-sm font-medium text-ink truncate">
+                      {disc.nome}
+                    </span>
+                    <span className="hidden sm:block sm:col-span-1 tabular-nums-mono text-xs text-graphite text-right">
+                      {disc.carga_horaria}h
+                    </span>
+                    <span className="hidden sm:block sm:col-span-1 tabular-nums-mono text-xs text-graphite text-right">
+                      {disc.creditos}cr
+                    </span>
+                    <span
+                      title={mediaPrevia !== null ? "Prévia calculada via 1GQ/2GQ" : undefined}
+                      className={`col-span-2 sm:col-span-1 tabular-nums-mono text-sm font-semibold text-right ${
+                        mediaPrevia !== null ? "text-cobalt" : "text-ink"
+                      }`}
                     >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void onDelete(disc.id)}
-                      aria-label={`Remover ${disc.nome}`}
-                      className="p-1 text-graphite hover:text-editorial transition-colors"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                      {mediaExibida !== null ? mediaExibida.toFixed(1) : "—"}
+                    </span>
+                    <div className="hidden md:flex md:col-span-2 justify-end">
+                      <StatusBadge label={disc.situacao} tone={disc.situacao} />
+                    </div>
+                    <div className="col-span-2 sm:col-span-1 flex items-center justify-end gap-1.5">
+                      {confirmando ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConfirmarExclusaoId(null);
+                              void onDelete(disc.id);
+                            }}
+                            className="border border-editorial bg-editorial px-1.5 py-0.5 font-display text-[9px] font-semibold uppercase tracking-[0.08em] text-paper-light"
+                          >
+                            Sim
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmarExclusaoId(null)}
+                            className="border border-ink/30 px-1.5 py-0.5 font-display text-[9px] font-semibold uppercase tracking-[0.08em] text-ink"
+                          >
+                            Não
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => onEdit(disc)}
+                            aria-label={`Editar ${disc.nome}`}
+                            className="p-1 text-graphite hover:text-ink transition-colors"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmarExclusaoId(disc.id)}
+                            aria-label={`Remover ${disc.nome}`}
+                            className="p-1 text-graphite hover:text-editorial transition-colors"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ))
         )}
