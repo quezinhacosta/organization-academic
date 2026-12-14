@@ -144,7 +144,7 @@ export function BoardOverview({
           Pipeline determinística de extração via PyMuPDF e pdfplumber — sem dependência de LLM.
         </span>
         <span className="tabular-nums-mono text-[11px] text-graphite">
-          {temporal.data_atual}
+          {new Date(`${temporal.data_atual}T12:00:00`).toLocaleDateString("pt-BR")}
         </span>
       </div>
     </div>
