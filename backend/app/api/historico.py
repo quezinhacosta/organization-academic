@@ -20,6 +20,8 @@ class UploadHistoricoResponse(BaseModel):
     semestre_ingresso: str
     disciplinas_importadas: int
     campos_faltantes: list[str]
+    metodo_extracao: str
+    linhas_ignoradas: int
 
 
 @router.post("/upload", response_model=UploadHistoricoResponse)
@@ -48,8 +50,31 @@ async def upload_historico_pdf(
         )
 
     extraido = parsear_pdf_historico(conteudo)
-    # Permite salvar mesmo quando faltam alguns campos ou disciplinas,
-    # sinalizando exatamente o que falta para preenchimento manual.
+
+    if extraido.protegido_senha:
+        raise HTTPException(
+            status_code=422,
+            detail="O PDF está protegido por senha. Remova a proteção e envie novamente.",
+        )
+
+    if extraido.parece_escaneado:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "O PDF parece ser uma imagem escaneada sem texto selecionável. "
+                "Exporte o histórico digital pelo portal da universidade ou preencha manualmente."
+            ),
+        )
+
+    if not extraido.disciplinas and not extraido.nome and not extraido.matricula:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "Não reconhecemos dados de histórico escolar neste PDF. "
+                "Seu histórico atual foi preservado."
+            ),
+        )
+
     nome_salvar = extraido.nome or "Não identificado"
     matricula_salvar = extraido.matricula or "PENDENTE"
 
@@ -95,4 +120,6 @@ async def upload_historico_pdf(
         semestre_ingresso=estudante.semestre_ingresso,
         disciplinas_importadas=len(extraido.disciplinas),
         campos_faltantes=extraido.campos_faltantes,
+        metodo_extracao=extraido.metodo_extracao,
+        linhas_ignoradas=extraido.linhas_ignoradas,
     )
