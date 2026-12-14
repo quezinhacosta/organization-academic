@@ -5,15 +5,12 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import cr, disciplinas, historico, perfil, simulador
 from app.config import ALLOWED_ORIGINS
-from app.database import SessionLocal, init_db
-from app.services.seed_service import obter_ou_criar_estudante_padrao
+from app.database import init_db
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
-    with SessionLocal() as db:
-        obter_ou_criar_estudante_padrao(db)
     yield
 
 
