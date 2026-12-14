@@ -1,6 +1,5 @@
 import io
 import logging
-from collections import defaultdict
 from dataclasses import dataclass, field
 
 logger = logging.getLogger(__name__)
@@ -50,29 +49,31 @@ def extrair_texto_pdf(conteudo_pdf: bytes) -> str:
     return extrair_conteudo_pdf(conteudo_pdf).texto
 
 
-def _agrupar_palavras_por_linha(palavras: list[tuple], tolerancia_y: float = 3.0) -> str:
-    """Agrupa palavras do PyMuPDF em linhas horizontais usando coordenada Y."""
+def _agrupar_palavras_por_linha(palavras: list[tuple]) -> str:
+    """Agrupa palavras do PyMuPDF pela baseline (y1) em passagem unica."""
     if not palavras:
         return ""
 
     # Tupla padrao do fitz.get_text("words"): (x0, y0, x1, y1, word, block, line, word_no)
-    ordenadas = sorted(palavras, key=lambda w: (round(w[1] / tolerancia_y), w[0]))
-    buckets: dict[int, list[tuple]] = defaultdict(list)
+    ordenadas = sorted(palavras, key=lambda w: (w[3], w[0]))
+    alturas = [max(1.0, float(w[3]) - float(w[1])) for w in ordenadas]
+    altura_mediana = sorted(alturas)[len(alturas) // 2]
+    tolerancia_y = max(3.5, altura_mediana * 0.55)
+
+    grupos: list[list[tuple]] = []
+    baseline_atual: float | None = None
 
     for w in ordenadas:
-        y_center = (w[1] + w[3]) / 2.0
-        chave = None
-        for y_key in buckets:
-            if abs(y_center - y_key) <= tolerancia_y:
-                chave = y_key
-                break
-        if chave is None:
-            chave = round(y_center)
-        buckets[chave].append(w)
+        y1 = float(w[3])
+        if baseline_atual is None or abs(y1 - baseline_atual) > tolerancia_y:
+            grupos.append([w])
+            baseline_atual = y1
+        else:
+            grupos[-1].append(w)
 
     linhas: list[str] = []
-    for y_key in sorted(buckets.keys()):
-        itens = sorted(buckets[y_key], key=lambda w: w[0])
+    for itens in grupos:
+        itens.sort(key=lambda w: w[0])
         linha = " ".join(str(w[4]).strip() for w in itens if str(w[4]).strip())
         if linha:
             linhas.append(linha)
