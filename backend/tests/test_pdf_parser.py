@@ -74,3 +74,38 @@ def test_parser_tabelas_dinamicas_com_ordem_invertida():
     assert calc.situacao == SituacaoDisciplina.REPROVADO
     ia = mapa[("INF302", "2025.2")]
     assert ia.situacao == SituacaoDisciplina.MATRICULADO
+
+
+def test_parser_nome_em_linha_isolada_e_sem_falso_positivo():
+    texto = """
+    Nome da Disciplina: não deve capturar
+    Nome: Quezia Almeida
+    Data de Nascimento: 01/01/2003
+    Curso: Ciência da Computação
+    Naturalidade: Recife - PE
+    Ingresso: 1º/2024
+    """
+    resultado = parsear_texto_historico(texto)
+    assert resultado.nome == "Quezia Almeida"
+    assert resultado.curso == "Ciência da Computação"
+    assert resultado.semestre_ingresso == "2024.1"
+
+
+def test_parser_nome_na_linha_seguinte_e_em_tabela():
+    from app.services.pdf_parser import extrair_metadados_texto
+
+    texto = """
+    ALUNO(A)
+    Quezia Almeida
+    MATRÍCULA
+    2024100555-2
+    """
+    meta, faltantes = extrair_metadados_texto(texto)
+    assert meta["nome"] == "Quezia Almeida"
+    assert meta["matricula"] == "2024100555-2"
+    assert "nome" not in faltantes
+
+    tabelas = [[["Aluno(a):", "Rafael Costa", "Matrícula:", "2023100111-0"]]]
+    meta_tab, _ = extrair_metadados_texto("", tabelas=tabelas)
+    assert meta_tab["nome"] == "Rafael Costa"
+    assert meta_tab["matricula"] == "2023100111-0"
