@@ -22,7 +22,7 @@ _PERIODO_HEADER_RE = re.compile(r"\b(\d{4}\.[12])\b")
 # Linha tipica: CODIGO NOME CH CRED MEDIA FREQ SITUACAO
 _DISCIPLINA_LINHA_RE = re.compile(
     r"^(?P<codigo>[A-Z]{2,6}\s?-?\d{3,4}[A-Z]?)\s+"
-    r"(?P<nome>[A-Za-zÀ-ÿ0-9\-\(\)\s/]+?)\s+"
+    r"(?P<nome>[A-Za-zÀ-ÿ0-9\-\(\)\s/:,&\.]+?)\s+"
     r"(?P<ch>\d{2,3})\s*(?:h|hs)?\s+"
     r"(?P<creditos>\d{1,2})\s+"
     r"(?P<media>\d{1,2}[.,]\d{1,2}|--|-)\s+"
@@ -117,12 +117,16 @@ def parsear_texto_historico(texto: str) -> HistoricoExtraido:
         disciplinas.append(disciplina)
         vistas.add(chave)
 
+    semestre_ingresso = meta["semestre_ingresso"]
+    if not _INGRESSO_RE.search(texto) and disciplinas:
+        semestre_ingresso = min(d.periodo for d in disciplinas)
+
     return HistoricoExtraido(
         nome=meta["nome"],
         matricula=meta["matricula"],
         curso=meta["curso"],
         instituicao=DEFAULT_INSTITUICAO,
-        semestre_ingresso=meta["semestre_ingresso"],
+        semestre_ingresso=semestre_ingresso,
         carga_horaria_total=DEFAULT_CARGA_HORARIA_TOTAL,
         creditos_total=DEFAULT_CREDITOS_TOTAL,
         disciplinas=disciplinas,
