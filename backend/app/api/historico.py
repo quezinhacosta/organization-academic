@@ -16,8 +16,10 @@ class UploadHistoricoResponse(BaseModel):
     mensagem: str
     estudante: str
     matricula: str
+    curso: str
     semestre_ingresso: str
     disciplinas_importadas: int
+    campos_faltantes: list[str]
 
 
 @router.post("/upload", response_model=UploadHistoricoResponse)
@@ -46,14 +48,10 @@ async def upload_historico_pdf(
         )
 
     extraido = parsear_pdf_historico(conteudo)
-    if not extraido.disciplinas:
-        raise HTTPException(
-            status_code=422,
-            detail=(
-                "Não foi possível identificar disciplinas no PDF com o formato esperado. "
-                "Você pode usar o modo demonstração ou cadastrar manualmente."
-            ),
-        )
+    # Permite salvar mesmo quando faltam alguns campos ou disciplinas,
+    # sinalizando exatamente o que falta para preenchimento manual.
+    nome_salvar = extraido.nome or "Não identificado"
+    matricula_salvar = extraido.matricula or "PENDENTE"
 
     try:
         db.query(Disciplina).delete()
@@ -61,8 +59,8 @@ async def upload_historico_pdf(
         db.flush()
 
         estudante = Estudante(
-            nome=extraido.nome,
-            matricula=extraido.matricula,
+            nome=nome_salvar,
+            matricula=matricula_salvar,
             curso=extraido.curso,
             instituicao=extraido.instituicao,
             semestre_ingresso=extraido.semestre_ingresso,
@@ -86,9 +84,15 @@ async def upload_historico_pdf(
         ) from exc
 
     return UploadHistoricoResponse(
-        mensagem="Histórico importado com sucesso.",
+        mensagem=(
+            "Histórico importado com sucesso."
+            if not extraido.campos_faltantes
+            else "Histórico importado com campos pendentes para preenchimento manual."
+        ),
         estudante=estudante.nome,
         matricula=estudante.matricula,
+        curso=estudante.curso,
         semestre_ingresso=estudante.semestre_ingresso,
         disciplinas_importadas=len(extraido.disciplinas),
+        campos_faltantes=extraido.campos_faltantes,
     )

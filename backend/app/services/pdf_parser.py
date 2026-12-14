@@ -1,5 +1,5 @@
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from pydantic import ValidationError
 
@@ -12,6 +12,7 @@ from app.config import (
 from app.enums import SituacaoDisciplina
 from app.schemas.disciplina import DisciplinaCreate
 from app.services.pdf_extractor import extrair_texto_pdf
+from app.services.temporal import determinar_semestre_atual
 
 _NOME_RE = re.compile(r"(?:Aluno|Estudante|Nome)\s*:\s*([^\n]+)", re.IGNORECASE)
 _MATRICULA_RE = re.compile(r"(?:Matr[ií]cula|RA)\s*:\s*([0-9A-Za-z.\-/]+)", re.IGNORECASE)
@@ -42,6 +43,7 @@ class HistoricoExtraido:
     carga_horaria_total: int
     creditos_total: int
     disciplinas: list[DisciplinaCreate]
+    campos_faltantes: list[str] = field(default_factory=list)
 
 
 def _normalizar_float(valor: str | None) -> float | None:
@@ -63,22 +65,34 @@ def _normalizar_situacao(texto: str) -> SituacaoDisciplina:
     return SituacaoDisciplina(chave)
 
 
-def extrair_metadados_texto(texto: str) -> dict[str, str]:
+def extrair_metadados_texto(texto: str) -> tuple[dict[str, str], list[str]]:
+    faltantes: list[str] = []
     nome_match = _NOME_RE.search(texto)
     mat_match = _MATRICULA_RE.search(texto)
     curso_match = _CURSO_RE.search(texto)
     ing_match = _INGRESSO_RE.search(texto)
 
-    return {
-        "nome": nome_match.group(1).strip() if nome_match else "Estudante UNICAP",
-        "matricula": mat_match.group(1).strip() if mat_match else "IMPORTADO-PDF",
+    if not nome_match:
+        faltantes.append("nome")
+    if not mat_match:
+        faltantes.append("matricula")
+    if not curso_match:
+        faltantes.append("curso")
+    if not ing_match:
+        faltantes.append("semestre_ingresso")
+
+    ano, sem = determinar_semestre_atual()
+    meta = {
+        "nome": nome_match.group(1).strip() if nome_match else "",
+        "matricula": mat_match.group(1).strip() if mat_match else "",
         "curso": curso_match.group(1).strip() if curso_match else DEFAULT_CURSO,
-        "semestre_ingresso": ing_match.group(1).strip() if ing_match else "2023.2",
+        "semestre_ingresso": ing_match.group(1).strip() if ing_match else f"{ano}.{sem}",
     }
+    return meta, faltantes
 
 
 def parsear_texto_historico(texto: str) -> HistoricoExtraido:
-    meta = extrair_metadados_texto(texto)
+    meta, faltantes = extrair_metadados_texto(texto)
     periodo_corrente = meta["semestre_ingresso"]
     disciplinas: list[DisciplinaCreate] = []
     vistas: set[tuple[str, str]] = set()
@@ -118,8 +132,22 @@ def parsear_texto_historico(texto: str) -> HistoricoExtraido:
         vistas.add(chave)
 
     semestre_ingresso = meta["semestre_ingresso"]
-    if not _INGRESSO_RE.search(texto) and disciplinas:
+    if "semestre_ingresso" in faltantes and disciplinas:
         semestre_ingresso = min(d.periodo for d in disciplinas)
+
+    if not disciplinas:
+        faltantes.append("disciplinas")
+    else:
+        tem_matriculadas = any(d.situacao == SituacaoDisciplina.MATRICULADO for d in disciplinas)
+        if not tem_matriculadas:
+            faltantes.append("disciplinas_matriculadas")
+        tem_media_faltando = any(
+            d.situacao in (SituacaoDisciplina.APROVADO, SituacaoDisciplina.REPROVADO)
+            and d.media_final is None
+            for d in disciplinas
+        )
+        if tem_media_faltando:
+            faltantes.append("medias_incompletas")
 
     return HistoricoExtraido(
         nome=meta["nome"],
@@ -130,6 +158,7 @@ def parsear_texto_historico(texto: str) -> HistoricoExtraido:
         carga_horaria_total=DEFAULT_CARGA_HORARIA_TOTAL,
         creditos_total=DEFAULT_CREDITOS_TOTAL,
         disciplinas=disciplinas,
+        campos_faltantes=faltantes,
     )
 
 
