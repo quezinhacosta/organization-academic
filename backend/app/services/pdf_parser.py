@@ -1,6 +1,8 @@
 import re
 from dataclasses import dataclass
 
+from pydantic import ValidationError
+
 from app.config import (
     DEFAULT_CARGA_HORARIA_TOTAL,
     DEFAULT_CREDITOS_TOTAL,
@@ -9,6 +11,7 @@ from app.config import (
 )
 from app.enums import SituacaoDisciplina
 from app.schemas.disciplina import DisciplinaCreate
+from app.services.pdf_extractor import extrair_texto_pdf
 
 _NOME_RE = re.compile(r"(?:Aluno|Estudante|Nome)\s*:\s*([^\n]+)", re.IGNORECASE)
 _MATRICULA_RE = re.compile(r"(?:Matr[ií]cula|RA)\s*:\s*([0-9A-Za-z.\-/]+)", re.IGNORECASE)
@@ -72,3 +75,60 @@ def extrair_metadados_texto(texto: str) -> dict[str, str]:
         "curso": curso_match.group(1).strip() if curso_match else DEFAULT_CURSO,
         "semestre_ingresso": ing_match.group(1).strip() if ing_match else "2023.2",
     }
+
+
+def parsear_texto_historico(texto: str) -> HistoricoExtraido:
+    meta = extrair_metadados_texto(texto)
+    periodo_corrente = meta["semestre_ingresso"]
+    disciplinas: list[DisciplinaCreate] = []
+    vistas: set[tuple[str, str]] = set()
+
+    for linha_bruta in texto.splitlines():
+        linha = re.sub(r"\s+", " ", linha_bruta).strip()
+        if not linha:
+            continue
+
+        match_disc = _DISCIPLINA_LINHA_RE.match(linha)
+        if not match_disc:
+            header_match = _PERIODO_HEADER_RE.search(linha)
+            if header_match and len(linha) <= 45:
+                periodo_corrente = header_match.group(1)
+            continue
+
+        codigo = match_disc.group("codigo").replace(" ", "").upper()
+        chave = (codigo, periodo_corrente)
+        if chave in vistas:
+            continue
+
+        try:
+            disciplina = DisciplinaCreate(
+                codigo=codigo,
+                nome=match_disc.group("nome").strip(),
+                periodo=periodo_corrente,
+                carga_horaria=int(match_disc.group("ch")),
+                creditos=int(match_disc.group("creditos")),
+                media_final=_normalizar_float(match_disc.group("media")),
+                frequencia=_normalizar_float(match_disc.group("freq")),
+                situacao=_normalizar_situacao(match_disc.group("situacao")),
+            )
+        except ValidationError:
+            continue
+
+        disciplinas.append(disciplina)
+        vistas.add(chave)
+
+    return HistoricoExtraido(
+        nome=meta["nome"],
+        matricula=meta["matricula"],
+        curso=meta["curso"],
+        instituicao=DEFAULT_INSTITUICAO,
+        semestre_ingresso=meta["semestre_ingresso"],
+        carga_horaria_total=DEFAULT_CARGA_HORARIA_TOTAL,
+        creditos_total=DEFAULT_CREDITOS_TOTAL,
+        disciplinas=disciplinas,
+    )
+
+
+def parsear_pdf_historico(conteudo_pdf: bytes) -> HistoricoExtraido:
+    texto = extrair_texto_pdf(conteudo_pdf)
+    return parsear_texto_historico(texto)
