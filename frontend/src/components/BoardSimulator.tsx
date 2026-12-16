@@ -6,7 +6,8 @@ import { StatusBadge } from "./StatusBadge";
 
 interface BoardSimulatorProps {
   disciplinas: DisciplinaAtualSimulada[];
-  periodoAtual: string;
+  periodoEmCurso: string | null;
+  sugestaoProximoPeriodo: string;
   onChangeNota: (
     disciplinaId: number,
     nota1gq: number | null,
@@ -71,7 +72,8 @@ function GradeInput({ value, label, onCommit }: GradeInputProps) {
 
 export function BoardSimulator({
   disciplinas,
-  periodoAtual,
+  periodoEmCurso,
+  sugestaoProximoPeriodo,
   onChangeNota,
   onAddDisciplina,
 }: BoardSimulatorProps) {
@@ -101,7 +103,8 @@ export function BoardSimulator({
             Simulador 1GQ / 2GQ
           </h2>
           <p className="font-serif text-sm italic text-graphite">
-            Média ponderada: (1GQ × 2 + 2GQ × 3) ÷ 5 · Semestre {periodoAtual}
+            Média ponderada: (1GQ × 2 + 2GQ × 3) ÷ 5
+            {periodoEmCurso ? ` · Em curso: ${periodoEmCurso}` : " · Disciplinas matriculadas"}
           </p>
         </div>
 
@@ -127,11 +130,11 @@ export function BoardSimulator({
           <button
             type="button"
             data-no-drag="true"
-            onClick={() => onAddDisciplina(periodoAtual)}
+            onClick={() => onAddDisciplina(periodoEmCurso ?? sugestaoProximoPeriodo)}
             className="inline-flex items-center gap-1.5 border border-ink px-3 py-1.5 font-display text-[10px] font-semibold uppercase tracking-[0.14em] text-ink transition-colors hover:bg-ink hover:text-paper-light"
           >
             <Plus className="h-3 w-3" />
-            Adicionar em {periodoAtual}
+            Adicionar em {periodoEmCurso ?? sugestaoProximoPeriodo}
           </button>
         </div>
       </div>
@@ -149,11 +152,11 @@ export function BoardSimulator({
             </p>
             <button
               type="button"
-              onClick={() => onAddDisciplina(periodoAtual)}
+              onClick={() => onAddDisciplina(periodoEmCurso ?? sugestaoProximoPeriodo)}
               className="inline-flex items-center gap-2 bg-ink px-4 py-2 font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-paper-light transition-colors hover:bg-cobalt"
             >
               <Plus className="h-3.5 w-3.5" />
-              Adicionar disciplina em {periodoAtual}
+              Adicionar disciplina em {periodoEmCurso ?? sugestaoProximoPeriodo}
             </button>
           </div>
         ) : (

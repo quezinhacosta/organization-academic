@@ -12,7 +12,7 @@ interface GalleryHeaderProps {
   onNavigate: (index: number) => void;
   criterioCR: CriterioPonderacao;
   onChangeCriterio: (criterio: CriterioPonderacao) => void;
-  periodoAtual?: string;
+  rotuloSituacao?: string;
 }
 
 export function GalleryHeader({
@@ -20,7 +20,7 @@ export function GalleryHeader({
   onNavigate,
   criterioCR,
   onChangeCriterio,
-  periodoAtual,
+  rotuloSituacao,
 }: GalleryHeaderProps) {
   return (
     <header className="fixed top-0 left-0 right-0 z-40 flex h-14 items-center justify-between border-b border-ink bg-paper/95 px-6 backdrop-blur-sm">
@@ -29,9 +29,9 @@ export function GalleryHeader({
         <span className="font-display text-xs font-bold uppercase tracking-[0.2em] whitespace-nowrap">
           Inteligência Acadêmica
         </span>
-        {periodoAtual && (
-          <span className="hidden sm:inline-block border-l border-ink/25 pl-4 tabular-nums-mono text-[11px] text-graphite">
-            {periodoAtual}
+        {rotuloSituacao && (
+          <span className="hidden lg:inline-block border-l border-ink/25 pl-4 font-serif text-xs italic text-graphite truncate">
+            {rotuloSituacao}
           </span>
         )}
       </div>

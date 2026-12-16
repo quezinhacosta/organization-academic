@@ -28,6 +28,13 @@ const TOTAL_SLIDES = 4;
 
 type EtapaFluxo = "carregando" | "onboarding" | "extraindo" | "faltantes" | "galeria";
 
+function proximoSemestre(periodo: string | null | undefined, fallback: string): string {
+  if (!periodo || !/^\d{4}\.[12]$/.test(periodo)) return fallback;
+  const [anoStr, semStr] = periodo.split(".");
+  const ano = Number(anoStr);
+  return semStr === "1" ? `${ano}.2` : `${ano + 1}.1`;
+}
+
 export default function App() {
   const [etapa, setEtapa] = useState<EtapaFluxo>("carregando");
   const [nomeArquivoAtual, setNomeArquivoAtual] = useState<string | undefined>(undefined);
@@ -306,9 +313,18 @@ export default function App() {
     }
   };
 
+  const sugestaoProximoPeriodo = proximoSemestre(
+    resumoCR?.inteligencia.ultimo_periodo_cursado,
+    perfil?.semestre_ingresso ?? `${new Date().getFullYear()}.1`
+  );
+
   const abrirModalNovaDisciplina = (periodoInicial?: string) => {
     setEditando(null);
-    setModalPeriodo(periodoInicial ?? perfil?.temporal.periodo_letivo_atual ?? null);
+    setModalPeriodo(
+      periodoInicial ??
+        resumoCR?.inteligencia.periodo_em_curso ??
+        sugestaoProximoPeriodo
+    );
     setModalOpen(true);
   };
 
@@ -378,7 +394,8 @@ export default function App() {
     return null;
   }
 
-  const railText = `${perfil.curso} · ${perfil.instituicao} · ${perfil.temporal.periodo_letivo_atual}`;
+  const { inteligencia } = resumoCR;
+  const railText = `${perfil.curso} · ${perfil.instituicao} · CR ${resumoCR.cr_geral.toFixed(2)}`;
 
   return (
     <div
@@ -402,7 +419,7 @@ export default function App() {
         onNavigate={scrollToSlide}
         criterioCR={criterioCR}
         onChangeCriterio={handleChangeCriterio}
-        periodoAtual={perfil.temporal.periodo_letivo_atual}
+        rotuloSituacao={inteligencia.rotulo_situacao}
       />
 
       <main
@@ -431,12 +448,13 @@ export default function App() {
           index={1}
           partLabel="02"
           title="Simulador 1GQ e 2GQ"
-          railText={`Simulador 1GQ/2GQ · ${perfil.temporal.periodo_letivo_atual}`}
+          railText={`Simulador 1GQ/2GQ · ${inteligencia.periodo_em_curso ?? "Em Curso"}`}
           scrollLeft={scrollLeft}
         >
           <BoardSimulator
             disciplinas={simuladas}
-            periodoAtual={perfil.temporal.periodo_letivo_atual}
+            periodoEmCurso={inteligencia.periodo_em_curso}
+            sugestaoProximoPeriodo={sugestaoProximoPeriodo}
             onChangeNota={handleChangeNota}
             onAddDisciplina={(per) => abrirModalNovaDisciplina(per)}
           />
@@ -446,7 +464,7 @@ export default function App() {
           index={2}
           partLabel="03"
           title="Evolução do CR"
-          railText={`Coeficiente de Rendimento · ${perfil.semestre_ingresso}–${perfil.temporal.periodo_letivo_atual}`}
+          railText={`Coeficiente de Rendimento · ${inteligencia.semestres_cursados} semestres`}
           scrollLeft={scrollLeft}
         >
           <BoardEvolution
@@ -489,7 +507,11 @@ export default function App() {
       <DisciplinaModal
         open={modalOpen}
         disciplina={editando}
-        periodoPadrao={modalPeriodo ?? perfil.temporal.periodo_letivo_atual}
+        periodoPadrao={
+          modalPeriodo ??
+          inteligencia.periodo_em_curso ??
+          sugestaoProximoPeriodo
+        }
         periodosExistentes={Array.from(new Set(disciplinas.map((d) => d.periodo)))}
         onClose={() => setModalOpen(false)}
         onSave={handleSaveDisciplina}

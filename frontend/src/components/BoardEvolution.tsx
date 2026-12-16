@@ -279,9 +279,39 @@ export function BoardEvolution({
             </div>
           </div>
 
-          <div className="border-t border-ink/20 pt-4 text-xs text-graphite font-serif">
-            <span className="inline-block h-2 w-2 bg-botanical mr-2" />
-            Linha tracejada verde indica a média institucional de aprovação direta (7,00).
+          <div className="border-t border-ink/20 pt-4 space-y-2">
+            <span className="caption-editorial text-[10px] block">
+              Projeção de Cenários ({resumoCR.inteligencia.carga_horaria_restante}h restantes)
+            </span>
+            {resumoCR.inteligencia.cenarios.length > 0 ? (
+              <div className="grid grid-cols-3 gap-2">
+                {resumoCR.inteligencia.cenarios.map((cen) => (
+                  <div
+                    key={cen.rotulo}
+                    className="border border-ink/20 bg-paper-light/80 p-2 text-center"
+                  >
+                    <span className="caption-editorial text-[9px] block">
+                      {cen.rotulo}
+                    </span>
+                    <span className="tabular-nums-mono text-[10px] text-graphite block">
+                      Média {cen.media_futura.toFixed(1)}
+                    </span>
+                    <span
+                      className={`tabular-nums-mono text-sm font-bold ${
+                        cen.cr_projetado >= 8.0 ? "text-botanical" : "text-cobalt"
+                      }`}
+                    >
+                      {cen.cr_projetado.toFixed(2)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-graphite font-serif">
+                <span className="inline-block h-2 w-2 bg-botanical mr-2" />
+                Linha tracejada verde indica média 7,00.
+              </p>
+            )}
           </div>
         </div>
       </div>

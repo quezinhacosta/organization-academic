@@ -93,6 +93,30 @@ export interface EvolucaoSemestre {
   disciplinas_consideradas: number;
 }
 
+export interface CenarioProjecao {
+  rotulo: string;
+  media_futura: number;
+  cr_projetado: number;
+}
+
+export interface InteligenciaAcademica {
+  faixa_desempenho: string;
+  rotulo_situacao: string;
+  resumo_situacao: string;
+  semestres_cursados: number;
+  ultimo_periodo_cursado: string | null;
+  periodo_em_curso: string | null;
+  disciplinas_em_curso: number;
+  reprovacoes_pendentes: number;
+  meta_cr: number;
+  media_necessaria_meta: number | null;
+  cr_maximo_possivel: number;
+  meta_alcancavel: boolean;
+  carga_horaria_restante: number;
+  cenarios: CenarioProjecao[];
+  recomendacoes: string[];
+}
+
 export interface ResumoCR {
   criterio: CriterioPonderacao;
   cr_geral: number;
@@ -105,6 +129,7 @@ export interface ResumoCR {
   creditos_total: number;
   percentual_integralizado: number;
   evolucao_semestres: EvolucaoSemestre[];
+  inteligencia: InteligenciaAcademica;
 }
 
 export interface SimulacaoNota {

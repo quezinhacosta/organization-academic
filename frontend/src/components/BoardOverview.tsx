@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Compass } from "lucide-react";
 import type { CriterioPonderacao, PerfilEstudante, ResumoCR } from "../types/academic";
 import { NumberTicker } from "./NumberTicker";
 import { PdfUploadZone } from "./PdfUploadZone";
@@ -13,6 +13,14 @@ interface BoardOverviewProps {
   onGoToSimulator: () => void;
 }
 
+const COR_FAIXA: Record<string, string> = {
+  excelencia: "text-botanical",
+  bom: "text-cobalt",
+  atencao: "text-[#9c6f16]",
+  critico: "text-editorial",
+  aguardando: "text-graphite",
+};
+
 export function BoardOverview({
   perfil,
   resumoCR,
@@ -21,17 +29,18 @@ export function BoardOverview({
   onResetProfile,
   onGoToSimulator,
 }: BoardOverviewProps) {
-  const { temporal } = perfil;
+  const { inteligencia } = resumoCR;
+  const corSituacao = COR_FAIXA[inteligencia.faixa_desempenho] ?? "text-ink";
 
   return (
-    <div className="flex h-full flex-col justify-between gap-6">
+    <div className="flex h-full flex-col justify-between gap-5">
       {/* Cabecalho editorial da prancha */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-ink pb-5">
-        <div className="space-y-2">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-ink pb-4">
+        <div className="space-y-1.5">
           <div className="flex items-center gap-3">
             <span className="inline-block h-2 w-6 bg-cobalt" />
             <span className="caption-editorial text-ink">
-              Part. 01 — Visão Geral & Ingestão
+              Part. 01 — Situação Acadêmica & Caminhos
             </span>
           </div>
           <h1 className="font-display text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-ink leading-[0.95]">
@@ -43,17 +52,21 @@ export function BoardOverview({
         </div>
 
         <div className="text-right">
-          <span className="caption-editorial block">Período Letivo Vigente</span>
-          <span className="tabular-nums-mono text-2xl sm:text-3xl font-bold text-ink">
-            {temporal.periodo_letivo_atual}
+          <span className="caption-editorial block">Situação Acadêmica Atual</span>
+          <span className={`font-display text-xl sm:text-2xl font-bold ${corSituacao}`}>
+            {inteligencia.rotulo_situacao}
           </span>
-          <span className="block font-serif text-xs text-graphite">
-            {temporal.resumo_periodo}
+          <span className="block tabular-nums-mono text-xs text-graphite">
+            {inteligencia.semestres_cursados}{" "}
+            {inteligencia.semestres_cursados === 1 ? "semestre cursado" : "semestres cursados"}
+            {inteligencia.ultimo_periodo_cursado
+              ? ` · Último: ${inteligencia.ultimo_periodo_cursado}`
+              : ""}
           </span>
         </div>
       </div>
 
-      {/* Miolo assimetrico: CR gigante + Metadados e Upload */}
+      {/* Miolo assimetrico: CR gigante + Caminhos para Meta >= 8,0 + Upload */}
       <div className="grid flex-1 grid-cols-1 items-center gap-8 lg:grid-cols-12">
         <motion.div
           initial={{ opacity: 0, y: 18 }}
@@ -72,12 +85,12 @@ export function BoardOverview({
             <NumberTicker
               value={resumoCR.cr_geral}
               decimals={2}
-              className="text-7xl sm:text-8xl lg:text-[7.5rem] font-bold leading-none tracking-tighter text-ink"
+              className="text-7xl sm:text-8xl lg:text-[7rem] font-bold leading-none tracking-tighter text-ink"
             />
             <span className="tabular-nums-mono text-lg text-graphite">/ 10.00</span>
           </div>
 
-          <div className="grid grid-cols-3 gap-6 border-t border-ink/20 pt-5 max-w-xl">
+          <div className="grid grid-cols-3 gap-6 border-t border-ink/20 pt-4 max-w-xl">
             <div>
               <span className="caption-editorial text-[10px] block">Ingresso</span>
               <span className="tabular-nums-mono text-lg font-semibold text-ink">
@@ -94,20 +107,44 @@ export function BoardOverview({
               />
             </div>
             <div>
-              <span className="caption-editorial text-[10px] block">Disciplinas</span>
-              <span className="tabular-nums-mono text-lg font-semibold text-ink">
-                {perfil.total_disciplinas}
-              </span>
+              <span className="caption-editorial text-[10px] block">Teto Possível</span>
+              <NumberTicker
+                value={inteligencia.cr_maximo_possivel}
+                decimals={2}
+                className="text-lg font-semibold text-botanical"
+              />
             </div>
           </div>
 
-          <div className="pt-1">
+          {/* Bloco de Melhores Caminhos (Meta CR >= 8.0) */}
+          <div className="border-l-2 border-cobalt bg-paper-light/85 p-4 space-y-2 max-w-xl">
+            <div className="flex items-center justify-between gap-2">
+              <span className="caption-editorial flex items-center gap-1.5 text-ink">
+                <Compass className="h-3.5 w-3.5 text-cobalt" />
+                Melhores Caminhos · Meta CR ≥ {inteligencia.meta_cr.toFixed(1)}
+              </span>
+              {inteligencia.media_necessaria_meta !== null && (
+                <span className="tabular-nums-mono text-xs font-semibold text-cobalt">
+                  Média alvo: {inteligencia.media_necessaria_meta.toFixed(2)}
+                </span>
+              )}
+            </div>
+            <ul className="space-y-1">
+              {inteligencia.recomendacoes.map((rec) => (
+                <li key={rec} className="font-serif text-xs sm:text-sm text-ink">
+                  • {rec}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div>
             <button
               type="button"
               onClick={onGoToSimulator}
               className="inline-flex items-center gap-2 bg-ink px-4 py-2.5 font-display text-xs font-semibold uppercase tracking-[0.16em] text-paper-light transition-colors hover:bg-cobalt"
             >
-              Simular 1GQ / 2GQ
+              Simular Notas & Cenários
               <ArrowUpRight className="h-4 w-4" />
             </button>
           </div>
@@ -126,7 +163,7 @@ export function BoardOverview({
             </p>
             <p className="tabular-nums-mono text-xs text-graphite">
               Matrícula {perfil.matricula} · {resumoCR.carga_horaria_concluida}h de{" "}
-              {resumoCR.carga_horaria_total}h concluídas
+              {resumoCR.carga_horaria_total}h integralizadas
             </p>
           </div>
 
@@ -141,10 +178,10 @@ export function BoardOverview({
       {/* Rodape editorial da prancha */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink/15 pt-3">
         <span className="font-serif text-xs italic text-graphite">
-          Pipeline determinística de extração via PyMuPDF e pdfplumber — sem dependência de LLM.
+          {inteligencia.resumo_situacao}
         </span>
         <span className="tabular-nums-mono text-[11px] text-graphite">
-          {new Date(`${temporal.data_atual}T12:00:00`).toLocaleDateString("pt-BR")}
+          {perfil.total_disciplinas} disciplinas · {inteligencia.carga_horaria_restante}h restantes
         </span>
       </div>
     </div>
