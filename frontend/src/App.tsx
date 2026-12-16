@@ -278,6 +278,23 @@ export default function App() {
     }
   };
 
+  const handleMovePeriodo = async (disciplinaId: number, novoPeriodo: string) => {
+    limparTimersPendentes();
+    const anterior = disciplinas;
+    setDisciplinas((prev) =>
+      prev.map((d) => (d.id === disciplinaId ? { ...d, periodo: novoPeriodo } : d))
+    );
+    try {
+      await api.atualizarDisciplina(disciplinaId, { periodo: novoPeriodo });
+      await carregarDados(criterioCR);
+    } catch (err) {
+      setDisciplinas(anterior);
+      mostrarAviso(
+        err instanceof Error ? err.message : "Erro ao mover disciplina de semestre."
+      );
+    }
+  };
+
   const handleDeleteAtividade = async (id: number) => {
     try {
       await api.removerAtividade(id);
@@ -456,6 +473,7 @@ export default function App() {
               setModalOpen(true);
             }}
             onDelete={handleDeleteDisciplina}
+            onMovePeriodo={handleMovePeriodo}
             onDeleteAtividade={handleDeleteAtividade}
           />
         </BoardFrame>
