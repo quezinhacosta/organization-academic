@@ -109,3 +109,59 @@ def test_parser_nome_na_linha_seguinte_e_em_tabela():
     meta_tab, _ = extrair_metadados_texto("", tabelas=tabelas)
     assert meta_tab["nome"] == "Rafael Costa"
     assert meta_tab["matricula"] == "2023100111-0"
+
+
+def test_parser_bloco_multilinha_e_atividades_complementares():
+    texto_real = """
+    UNIVERSIDADE FEDERAL DE EXEMPLO - UFE
+    Nome: ESTUDANTE EXEMPLO SILVA Data Nasc.: 20/11/2003
+    Doc. Identidade: 11040554 SDS-PE CPF: 000.000.000-00 Matrícula: 00000851976
+    Curso: CIÊNCIA DA COMPUTAÇÃO EMEC: 968
+    Data de Ingresso: 15/02/2024 Situação Atual: Apto para Matrícula
+    Disciplinas
+    Período Disciplina Nota/Conceito Situação
+    2024.1 INF1910 - ELEMENTOS DA DIFERENCIACAO COMPUTACIONAL 9,1 Aprovado - Cursado
+    Docentes Titulação
+    PROFESSOR A Doutorado
+    Carga Horária Etiqueta
+    60 -
+    2024.2 INF0120 - ROBOTICA INCLUSIVA 8,5 Aprovado - Cursado
+    Docentes Titulação
+    PROFESSOR B Doutorado
+    Carga Horária Etiqueta
+    120 -
+    Atividades Complementares
+    Tipo Descrição Dt. Início Dt.Fim
+    MINICURSOS 4 - BORA APRENDER A PROGRAMAR? 30/05/2024 30/05/2024
+    Docente(s) Responsável(eis) Validação Titulação
+    DOCENTE C Doutorado
+    Carga Horária Etiqueta
+    2 -
+    SEMINARIOS, CONGRESSOS E
+    SIMILARES
+    5 - VI SEMINARIO DIVULGACAO CIENTIFICA 24/06/2024 28/06/2024
+    Carga Horária Etiqueta
+    10 -
+    ENADE
+    Não Habilitado Ingressante 2024
+    Carga Horária Total Curso: 3230 horas
+    """
+    res = parsear_texto_historico(texto_real)
+    assert res.nome == "ESTUDANTE EXEMPLO SILVA"
+    assert res.matricula == "00000851976"
+    assert res.curso == "CIÊNCIA DA COMPUTAÇÃO"
+    assert res.semestre_ingresso == "2024.1"
+    assert res.carga_horaria_total == 3230
+
+    assert len(res.disciplinas) == 2
+    assert res.disciplinas[0].codigo == "INF1910"
+    assert res.disciplinas[0].carga_horaria == 60
+    assert res.disciplinas[0].media_final == 9.1
+    assert res.disciplinas[1].codigo == "INF0120"
+    assert res.disciplinas[1].carga_horaria == 120
+
+    assert len(res.atividades_complementares) == 2
+    assert res.atividades_complementares[0].tipo == "MINICURSOS"
+    assert res.atividades_complementares[0].carga_horaria == 2
+    assert res.atividades_complementares[1].tipo == "SEMINARIOS, CONGRESSOS E SIMILARES"
+    assert res.atividades_complementares[1].carga_horaria == 10
