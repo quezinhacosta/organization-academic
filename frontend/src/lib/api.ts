@@ -12,15 +12,33 @@ import type {
 } from "../types/academic";
 
 const API_BASE = "/api";
+const REQUEST_TIMEOUT_MS = 10000;
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, {
-    headers: {
-      ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
-      ...init?.headers,
-    },
-    ...init,
-  });
+  const controller = new AbortController();
+  const isUpload = init?.body instanceof FormData;
+  const timeoutId = isUpload
+    ? null
+    : window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      signal: init?.signal ?? controller.signal,
+      headers: {
+        ...(isUpload ? {} : { "Content-Type": "application/json" }),
+        ...init?.headers,
+      },
+      ...init,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new Error("Tempo limite esgotado ao conectar com o servidor.");
+    }
+    throw err;
+  } finally {
+    if (timeoutId !== null) window.clearTimeout(timeoutId);
+  }
 
   if (!response.ok) {
     let detalhe = "Erro ao comunicar com o servidor.";

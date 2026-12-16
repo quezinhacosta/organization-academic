@@ -344,16 +344,6 @@ export default function App() {
     return <ExtractionLoadingScreen nomeArquivo={nomeArquivoAtual} />;
   }
 
-  if (etapa === "onboarding" || (!perfil && !erroConexao)) {
-    return (
-      <OnboardingUploadScreen
-        onSelectPdf={(file) => void handleUploadPdf(file)}
-        onStartManual={() => void handleStartManual()}
-        erro={erroUpload}
-      />
-    );
-  }
-
   if (erroConexao && !perfil) {
     return (
       <div className="flex h-screen w-screen flex-col items-center justify-center bg-paper px-6 text-center text-ink">
@@ -373,6 +363,16 @@ export default function App() {
           Tentar novamente
         </button>
       </div>
+    );
+  }
+
+  if (etapa === "onboarding" || !perfil) {
+    return (
+      <OnboardingUploadScreen
+        onSelectPdf={(file) => void handleUploadPdf(file)}
+        onStartManual={() => void handleStartManual()}
+        erro={erroUpload}
+      />
     );
   }
 
