@@ -119,7 +119,7 @@ export function BoardEvolution({
             ) : (
               <svg
                 viewBox={`0 0 ${width} ${height}`}
-                className="h-auto w-full overflow-visible"
+                className="h-auto w-full overflow-visible text-ink"
                 role="img"
                 aria-label="Gráfico de evolução do Coeficiente de Rendimento por semestre"
               >
@@ -134,7 +134,7 @@ export function BoardEvolution({
                         x2={width - padRight}
                         y1={y}
                         y2={y}
-                        stroke={isMeta ? "#2E8B57" : "#141414"}
+                        stroke={isMeta ? "#2E8B57" : "currentColor"}
                         strokeOpacity={isMeta ? 0.55 : 0.12}
                         strokeWidth={isMeta ? 1 : 0.75}
                         strokeDasharray={isMeta ? "4 4" : undefined}
@@ -165,8 +165,8 @@ export function BoardEvolution({
                         transition={{ duration: 0.45, delay: idx * 0.06 }}
                         x={cx - barWidth / 2}
                         width={barWidth}
-                        fill="#141414"
-                        fillOpacity={0.14}
+                        fill="currentColor"
+                        fillOpacity={0.16}
                       />
                       <text
                         x={cx}
@@ -217,7 +217,7 @@ export function BoardEvolution({
                       cx={cx}
                       cy={cy}
                       r={3.8}
-                      fill="#FAF9F6"
+                      fill="rgb(var(--color-paper-light))"
                       stroke="#1E62D0"
                       strokeWidth={2}
                     />
