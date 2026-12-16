@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Plus, X } from "lucide-react";
 import type {
   Disciplina,
   DisciplinaPayload,
@@ -10,6 +10,7 @@ interface DisciplinaModalProps {
   open: boolean;
   disciplina: Disciplina | null;
   periodoPadrao: string;
+  periodosExistentes?: string[];
   onClose: () => void;
   onSave: (payload: DisciplinaPayload, id?: number) => Promise<void>;
 }
@@ -28,10 +29,25 @@ function parseDecimal(valor: string): number | null {
   return Number.isNaN(num) ? null : num;
 }
 
+function sugerirPeriodos(periodoPadrao: string, existentes: string[]): string[] {
+  const anoAtual = new Date().getFullYear();
+  const base = [
+    `${anoAtual - 1}.2`,
+    `${anoAtual}.1`,
+    `${anoAtual}.2`,
+    periodoPadrao,
+    ...existentes,
+  ];
+  return Array.from(new Set(base.filter((p) => /^\d{4}\.[12]$/.test(p)))).sort(
+    (a, b) => b.localeCompare(a)
+  );
+}
+
 export function DisciplinaModal({
   open,
   disciplina,
   periodoPadrao,
+  periodosExistentes = [],
   onClose,
   onSave,
 }: DisciplinaModalProps) {
@@ -47,6 +63,14 @@ export function DisciplinaModal({
   const [situacao, setSituacao] = useState<SituacaoDisciplina>("APROVADO");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [sucessoSequencial, setSucessoSequencial] = useState<string | null>(null);
+
+  const codigoInputRef = useRef<HTMLInputElement | null>(null);
+
+  const sugestoesPeriodo = useMemo(
+    () => sugerirPeriodos(periodoPadrao, periodosExistentes).slice(0, 6),
+    [periodoPadrao, periodosExistentes]
+  );
 
   useEffect(() => {
     if (disciplina) {
@@ -70,9 +94,10 @@ export function DisciplinaModal({
       setNota1gq("");
       setNota2gq("");
       setFrequencia("95");
-      setSituacao("APROVADO");
+      setSituacao(periodoPadrao === `${new Date().getFullYear()}.${new Date().getMonth() < 6 ? 1 : 2}` ? "MATRICULADO" : "APROVADO");
     }
     setErro(null);
+    setSucessoSequencial(null);
   }, [disciplina, open, periodoPadrao]);
 
   useEffect(() => {
@@ -86,32 +111,47 @@ export function DisciplinaModal({
 
   if (!open) return null;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const construirPayload = (): DisciplinaPayload => ({
+    codigo: codigo.trim().toUpperCase(),
+    nome: nome.trim(),
+    periodo: periodo.trim(),
+    carga_horaria: Number(cargaHoraria),
+    creditos: Number(creditos),
+    media_final: parseDecimal(mediaFinal),
+    nota_1gq: parseDecimal(nota1gq),
+    nota_2gq: parseDecimal(nota2gq),
+    frequencia: parseDecimal(frequencia),
+    situacao,
+  });
+
+  const salvar = async (continuar: boolean) => {
     setSalvando(true);
     setErro(null);
+    setSucessoSequencial(null);
     try {
-      await onSave(
-        {
-          codigo: codigo.trim().toUpperCase(),
-          nome: nome.trim(),
-          periodo: periodo.trim(),
-          carga_horaria: Number(cargaHoraria),
-          creditos: Number(creditos),
-          media_final: parseDecimal(mediaFinal),
-          nota_1gq: parseDecimal(nota1gq),
-          nota_2gq: parseDecimal(nota2gq),
-          frequencia: parseDecimal(frequencia),
-          situacao,
-        },
-        disciplina?.id
-      );
-      onClose();
+      const payload = construirPayload();
+      await onSave(payload, disciplina?.id);
+      if (continuar && !disciplina) {
+        setSucessoSequencial(`${payload.codigo} adicionada em ${payload.periodo}.`);
+        setCodigo("");
+        setNome("");
+        setMediaFinal("");
+        setNota1gq("");
+        setNota2gq("");
+        window.setTimeout(() => codigoInputRef.current?.focus(), 20);
+      } else {
+        onClose();
+      }
     } catch (err) {
       setErro(err instanceof Error ? err.message : "Erro ao salvar disciplina.");
     } finally {
       setSalvando(false);
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await salvar(false);
   };
 
   return (
@@ -134,7 +174,7 @@ export function DisciplinaModal({
               id="disciplina-modal-title"
               className="font-display text-2xl font-bold text-ink"
             >
-              {disciplina ? "Editar Disciplina" : "Nova Disciplina"}
+              {disciplina ? "Editar Disciplina" : `Adicionar em ${periodo}`}
             </h3>
           </div>
           <button
@@ -148,10 +188,34 @@ export function DisciplinaModal({
         </div>
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          {/* Atalhos rapidos de periodo */}
+          <div className="space-y-1.5">
+            <span className="caption-editorial text-[10px] block">
+              Selecionar Período Letivo
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {sugestoesPeriodo.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setPeriodo(p)}
+                  className={`border px-2.5 py-1 tabular-nums-mono text-[11px] font-semibold transition-colors ${
+                    periodo === p
+                      ? "border-ink bg-ink text-paper-light"
+                      : "border-ink/25 text-graphite hover:border-ink hover:text-ink"
+                  }`}
+                >
+                  {p}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="grid grid-cols-3 gap-4">
             <label className="col-span-1 block">
               <span className="caption-editorial text-[10px]">Código</span>
               <input
+                ref={codigoInputRef}
                 required
                 value={codigo}
                 onChange={(e) => setCodigo(e.target.value)}
@@ -189,7 +253,7 @@ export function DisciplinaModal({
                 required
                 type="number"
                 min={1}
-                max={300}
+                max={600}
                 value={cargaHoraria}
                 onChange={(e) => setCargaHoraria(e.target.value)}
                 className="tabular-nums-mono mt-1 w-full border-b border-ink/40 bg-transparent py-1.5 text-sm text-ink outline-none focus:border-cobalt"
@@ -275,20 +339,36 @@ export function DisciplinaModal({
             </div>
           )}
 
+          {sucessoSequencial && (
+            <p className="border-l-2 border-botanical pl-3 font-serif text-xs text-botanical">
+              {sucessoSequencial}
+            </p>
+          )}
           {erro && (
             <p className="border-l-2 border-editorial pl-3 font-serif text-xs text-editorial">
               {erro}
             </p>
           )}
 
-          <div className="flex items-center justify-end gap-3 border-t border-ink/20 pt-4">
+          <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-ink/20 pt-4">
             <button
               type="button"
               onClick={onClose}
               className="border border-ink/30 px-4 py-2 font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-ink hover:bg-ink/5"
             >
-              Cancelar
+              Fechar
             </button>
+            {!disciplina && (
+              <button
+                type="button"
+                disabled={salvando || !codigo.trim() || !nome.trim()}
+                onClick={() => void salvar(true)}
+                className="inline-flex items-center gap-1.5 border border-ink px-4 py-2 font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-ink transition-colors hover:bg-ink/5 disabled:opacity-40"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Salvar e adicionar outra
+              </button>
+            )}
             <button
               type="submit"
               disabled={salvando}
