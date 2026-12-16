@@ -15,7 +15,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="Plataforma de Inteligência Acadêmica — UNICAP",
+    title="Plataforma de Inteligência Acadêmica",
     version="1.0.0",
     lifespan=lifespan,
 )
@@ -37,4 +37,4 @@ app.include_router(simulador.router)
 
 @app.get("/api/health", tags=["Sistema"])
 def health_check() -> dict[str, str]:
-    return {"status": "ok", "instituicao": "UNICAP"}
+    return {"status": "ok"}

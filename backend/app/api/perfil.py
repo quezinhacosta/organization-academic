@@ -66,7 +66,7 @@ def atualizar_perfil(
             nome=dados.get("nome") or "Estudante",
             matricula=dados.get("matricula") or "SEM-MATRICULA",
             curso=dados.get("curso") or DEFAULT_CURSO,
-            instituicao=DEFAULT_INSTITUICAO,
+            instituicao=dados.get("instituicao") or DEFAULT_INSTITUICAO,
             semestre_ingresso=dados.get("semestre_ingresso") or f"{ano}.{sem}",
             carga_horaria_total=dados.get("carga_horaria_total") or DEFAULT_CARGA_HORARIA_TOTAL,
             creditos_total=dados.get("creditos_total") or DEFAULT_CREDITOS_TOTAL,

@@ -2,7 +2,7 @@ from app.enums import SituacaoDisciplina
 from app.services.pdf_parser import _parsear_tabelas, parsear_texto_historico
 
 TEXTO_HISTORICO_EXEMPLO = """
-UNIVERSIDADE CATÓLICA DE PERNAMBUCO
+UNIVERSIDADE FEDERAL DE EXEMPLO
 Aluno: Lucas Ferreira Silva Matrícula: 2024100999-1
 Curso: Ciência da Computação
 Ano/Semestre de Ingresso: 2024/1

@@ -17,6 +17,7 @@ class PerfilEstudanteUpdate(BaseModel):
     nome: str | None = Field(default=None, min_length=1, max_length=160)
     matricula: str | None = Field(default=None, min_length=1, max_length=40)
     curso: str | None = Field(default=None, min_length=1, max_length=160)
+    instituicao: str | None = Field(default=None, min_length=1, max_length=160)
     semestre_ingresso: str | None = Field(default=None, pattern=r"^\d{4}\.[12]$")
     carga_horaria_total: int | None = Field(default=None, gt=0, le=10000)
     creditos_total: int | None = Field(default=None, gt=0, le=600)

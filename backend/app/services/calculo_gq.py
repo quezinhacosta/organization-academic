@@ -11,7 +11,7 @@ from app.schemas.simulador import SimulacaoNotaResponse
 
 
 def calcular_media_ponderada(nota_1gq: float, nota_2gq: float) -> float:
-    """Formula oficial UNICAP: (1GQ * 2 + 2GQ * 3) / 5."""
+    """Media ponderada: (1GQ * 2 + 2GQ * 3) / 5."""
     media = ((nota_1gq * PESO_1GQ) + (nota_2gq * PESO_2GQ)) / PESO_TOTAL
     return round(media, 2)
 

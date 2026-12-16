@@ -7,7 +7,7 @@ from app.services.calculo_gq import (
 )
 
 
-def test_media_ponderada_oficial_unicap():
+def test_media_ponderada_1gq_2gq():
     assert calcular_media_ponderada(7.0, 7.0) == 7.0
     assert calcular_media_ponderada(8.0, 6.0) == 6.8
     assert calcular_media_ponderada(5.0, 9.0) == 7.4
