@@ -1,13 +1,14 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: "class",
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
   theme: {
     extend: {
       colors: {
-        paper: "#F6F5F0",
-        "paper-light": "#FAF9F6",
-        ink: "#141414",
-        graphite: "#5A5A56",
+        paper: "rgb(var(--color-paper) / <alpha-value>)",
+        "paper-light": "rgb(var(--color-paper-light) / <alpha-value>)",
+        ink: "rgb(var(--color-ink) / <alpha-value>)",
+        graphite: "rgb(var(--color-graphite) / <alpha-value>)",
         cobalt: "#1E62D0",
         botanical: "#2E8B57",
         ochre: "#D99B26",

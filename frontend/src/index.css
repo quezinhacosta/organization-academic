@@ -2,6 +2,20 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --color-paper: 246 245 240;
+  --color-paper-light: 250 249 246;
+  --color-ink: 20 20 20;
+  --color-graphite: 90 90 86;
+}
+
+html.dark {
+  --color-paper: 18 18 16;
+  --color-paper-light: 28 28 25;
+  --color-ink: 242 240 234;
+  --color-graphite: 163 163 156;
+}
+
 @layer base {
   html,
   body,
@@ -11,9 +25,10 @@
     margin: 0;
     padding: 0;
     overflow: hidden;
-    background-color: #f6f5f0;
-    color: #141414;
+    background-color: rgb(var(--color-paper));
+    color: rgb(var(--color-ink));
     font-family: "Newsreader", Georgia, serif;
+    transition: background-color 0.2s ease, color 0.2s ease;
   }
 
   * {
@@ -33,6 +48,10 @@
   background-size: 240px 240px;
 }
 
+html.dark .paper-noise {
+  opacity: 0.04;
+}
+
 .tabular-nums-mono {
   font-family: "JetBrains Mono", ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
@@ -44,7 +63,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.16em;
-  color: #5a5a56;
+  color: rgb(var(--color-graphite));
 }
 
 .vertical-rail {
@@ -69,7 +88,7 @@
   background: transparent;
 }
 .editorial-scroll::-webkit-scrollbar-thumb {
-  background: rgba(20, 20, 20, 0.25);
+  background: rgb(var(--color-ink) / 0.25);
 }
 
 /* Remove setinhas nativas dos inputs numericos */
