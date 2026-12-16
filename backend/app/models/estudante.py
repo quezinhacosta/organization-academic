@@ -32,3 +32,8 @@ class Estudante(Base):
         back_populates="estudante",
         cascade="all, delete-orphan",
     )
+    atividades_complementares: Mapped[list["AtividadeComplementar"]] = relationship(
+        "AtividadeComplementar",
+        back_populates="estudante",
+        cascade="all, delete-orphan",
+    )
