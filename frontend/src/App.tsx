@@ -45,6 +45,7 @@ export default function App() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editando, setEditando] = useState<Disciplina | null>(null);
+  const [modalPeriodo, setModalPeriodo] = useState<string | null>(null);
 
   const debounceTimers = useRef<Record<number, number>>({});
   const criterioRef = useRef<CriterioPonderacao>(criterioCR);
@@ -288,6 +289,12 @@ export default function App() {
     }
   };
 
+  const abrirModalNovaDisciplina = (periodoInicial?: string) => {
+    setEditando(null);
+    setModalPeriodo(periodoInicial ?? perfil?.temporal.periodo_letivo_atual ?? null);
+    setModalOpen(true);
+  };
+
   if (etapa === "carregando") {
     return (
       <div className="flex h-screen w-screen flex-col items-center justify-center bg-paper text-ink">
@@ -414,6 +421,7 @@ export default function App() {
             disciplinas={simuladas}
             periodoAtual={perfil.temporal.periodo_letivo_atual}
             onChangeNota={handleChangeNota}
+            onAddDisciplina={(per) => abrirModalNovaDisciplina(per)}
           />
         </BoardFrame>
 
@@ -441,12 +449,10 @@ export default function App() {
           <BoardArchive
             disciplinas={disciplinas}
             atividades={atividades}
-            onCreate={() => {
-              setEditando(null);
-              setModalOpen(true);
-            }}
+            onCreate={(per) => abrirModalNovaDisciplina(per)}
             onEdit={(disc) => {
               setEditando(disc);
+              setModalPeriodo(disc.periodo);
               setModalOpen(true);
             }}
             onDelete={handleDeleteDisciplina}
@@ -465,7 +471,8 @@ export default function App() {
       <DisciplinaModal
         open={modalOpen}
         disciplina={editando}
-        periodoPadrao={perfil.temporal.periodo_letivo_atual}
+        periodoPadrao={modalPeriodo ?? perfil.temporal.periodo_letivo_atual}
+        periodosExistentes={Array.from(new Set(disciplinas.map((d) => d.periodo)))}
         onClose={() => setModalOpen(false)}
         onSave={handleSaveDisciplina}
       />
