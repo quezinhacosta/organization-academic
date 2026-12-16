@@ -5,18 +5,15 @@ from app.enums import CriterioPonderacao, SituacaoDisciplina
 from app.models.disciplina import Disciplina
 from app.schemas.cr import EvolucaoSemestre, ResumoCRResponse
 from app.services.inteligencia import calcular_inteligencia_academica
+from app.services.ponderacao import disciplina_elegivel_para_cr, obter_peso_disciplina
 
 
 def _disciplina_elegivel_para_cr(disciplina: Disciplina) -> bool:
-    if disciplina.situacao in (SituacaoDisciplina.DISPENSADO, SituacaoDisciplina.MATRICULADO):
-        return False
-    return disciplina.media_final is not None
+    return disciplina_elegivel_para_cr(disciplina)
 
 
 def _obter_peso(disciplina: Disciplina, criterio: CriterioPonderacao) -> int:
-    if criterio == CriterioPonderacao.CREDITOS:
-        return int(disciplina.creditos)
-    return int(disciplina.carga_horaria)
+    return obter_peso_disciplina(disciplina, criterio)
 
 
 def calcular_cr_ponderado(

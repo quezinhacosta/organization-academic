@@ -3,7 +3,7 @@ from collections.abc import Iterable
 from app.enums import CriterioPonderacao, SituacaoDisciplina
 from app.models.disciplina import Disciplina
 from app.schemas.inteligencia import CenarioProjecao, InteligenciaAcademica
-from app.services.calculo_cr import _disciplina_elegivel_para_cr, _obter_peso
+from app.services.ponderacao import disciplina_elegivel_para_cr, obter_peso_disciplina
 
 
 def calcular_inteligencia_academica(
@@ -49,7 +49,7 @@ def calcular_inteligencia_academica(
     periodo_em_curso = periodos_matriculados[-1] if periodos_matriculados else None
 
     # Classificacao da situacao atual
-    elegiveis = [d for d in lista if _disciplina_elegivel_para_cr(d)]
+    elegiveis = [d for d in lista if disciplina_elegivel_para_cr(d)]
     if not elegiveis:
         faixa = "aguardando"
         rotulo = "Aguardando Registros"
@@ -72,8 +72,8 @@ def calcular_inteligencia_academica(
         resumo = f"CR {cr_atual:.2f} exige plano de recuperação imediato nas próximas disciplinas."
 
     # Calculo de pesos acumulados e restantes para projecao de cenarios
-    soma_ponderada = sum(float(d.media_final) * _obter_peso(d, criterio) for d in elegiveis)
-    peso_considerado = sum(_obter_peso(d, criterio) for d in elegiveis)
+    soma_ponderada = sum(float(d.media_final) * obter_peso_disciplina(d, criterio) for d in elegiveis)
+    peso_considerado = sum(obter_peso_disciplina(d, criterio) for d in elegiveis)
 
     ch_restante = max(0, carga_horaria_total - carga_horaria_concluida)
     if criterio == CriterioPonderacao.CREDITOS:
