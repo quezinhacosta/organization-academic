@@ -55,6 +55,70 @@
   mix-blend-mode: soft-light;
 }
 
+/* Garante aplicacao imediata do modo escuro em toda a interface (inclusive via HMR) */
+:root.dark,
+:root.dark body,
+:root.dark #root {
+  background-color: #0e0e0c;
+  color: #eeece4;
+}
+
+:root.dark .bg-paper,
+:root.dark .bg-paper\/95 {
+  background-color: #0e0e0c;
+}
+
+:root.dark .bg-paper-light,
+:root.dark .bg-paper-light\/70,
+:root.dark .bg-paper-light\/80,
+:root.dark .bg-paper-light\/85 {
+  background-color: #181815;
+}
+
+:root.dark .text-ink {
+  color: #eeece4;
+}
+
+:root.dark .text-graphite,
+:root.dark .text-graphite\/80 {
+  color: #a2a29a;
+}
+
+:root.dark .bg-ink {
+  background-color: #eeece4;
+}
+
+:root.dark .text-paper-light {
+  color: #121210;
+}
+
+:root.dark .border-ink {
+  border-color: rgba(238, 236, 228, 0.38);
+}
+
+:root.dark .border-ink\/10,
+:root.dark .border-ink\/15,
+:root.dark .border-ink\/20,
+:root.dark .border-ink\/25,
+:root.dark .border-ink\/30,
+:root.dark .border-ink\/40,
+:root.dark .border-ink\/45,
+:root.dark .border-ink\/50 {
+  border-color: rgba(238, 236, 228, 0.18);
+}
+
+:root.dark .hover\:bg-ink:hover {
+  background-color: #eeece4;
+}
+
+:root.dark .hover\:text-paper-light:hover {
+  color: #121210;
+}
+
+:root.dark .hover\:bg-paper-light\/70:hover {
+  background-color: rgba(34, 34, 30, 0.85);
+}
+
 .tabular-nums-mono {
   font-family: "JetBrains Mono", ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
