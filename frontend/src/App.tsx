@@ -275,7 +275,7 @@ export default function App() {
     return (
       <div className="flex h-screen w-screen flex-col items-center justify-center bg-paper text-ink">
         <div className="paper-noise" />
-        <span className="caption-editorial mb-3">UNICAP · Ciência da Computação</span>
+        <span className="caption-editorial mb-3">Inteligência Acadêmica</span>
         <p className="font-display text-2xl font-bold tracking-tight">
           Verificando registros acadêmicos...
         </p>
@@ -337,7 +337,7 @@ export default function App() {
     return null;
   }
 
-  const railText = `${perfil.curso} · UNICAP · ${perfil.temporal.periodo_letivo_atual}`;
+  const railText = `${perfil.curso} · ${perfil.instituicao} · ${perfil.temporal.periodo_letivo_atual}`;
 
   return (
     <div

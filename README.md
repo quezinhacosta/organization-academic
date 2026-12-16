@@ -1,6 +1,6 @@
-# Plataforma Horizontal de Inteligência Acadêmica — UNICAP
+# Plataforma Horizontal de Inteligência Acadêmica
 
-Aplicação web full-stack de gestão e inteligência acadêmica para o curso de **Ciência da Computação na UNICAP (Universidade Católica de Pernambuco)**.
+Aplicação web full-stack de gestão e inteligência acadêmica com ingestão de histórico escolar em PDF.
 
 ## Direção de Arte
 Interface construída como uma **galeria editorial minimalista horizontal (`100vw × 100vh`)**, sem scroll vertical na página principal, dividida em quatro pranchas navegáveis:

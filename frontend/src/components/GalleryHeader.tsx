@@ -27,7 +27,7 @@ export function GalleryHeader({
       <div className="flex items-center gap-4 min-w-0">
         <span className="h-2.5 w-2.5 shrink-0 bg-cobalt" />
         <span className="font-display text-xs font-bold uppercase tracking-[0.2em] whitespace-nowrap">
-          UNICAP · CC
+          Inteligência Acadêmica
         </span>
         {periodoAtual && (
           <span className="hidden sm:inline-block border-l border-ink/25 pl-4 tabular-nums-mono text-[11px] text-graphite">

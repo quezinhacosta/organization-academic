@@ -98,7 +98,7 @@ export function BoardSimulator({
             Simulador 1GQ / 2GQ
           </h2>
           <p className="font-serif text-sm italic text-graphite">
-            Regra UNICAP: Média = (1GQ × 2 + 2GQ × 3) ÷ 5 · Semestre {periodoAtual}
+            Média ponderada: (1GQ × 2 + 2GQ × 3) ÷ 5 · Semestre {periodoAtual}
           </p>
         </div>
 

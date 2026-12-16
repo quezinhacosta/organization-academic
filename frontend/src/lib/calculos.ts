@@ -1,6 +1,6 @@
 import type { Classificacao2GQ, SimulacaoNota } from "../types/academic";
 
-export function calcularMediaUNICAP(nota1gq: number, nota2gq: number): number {
+export function calcularMediaPonderada(nota1gq: number, nota2gq: number): number {
   return Math.round(((nota1gq * 2 + nota2gq * 3) / 5) * 100) / 100;
 }
 
@@ -36,7 +36,7 @@ export function simularNotasLocal(
   const minimo2gq = calcular2GQMinimo(nota1gq);
 
   if (nota2gq !== null && !Number.isNaN(nota2gq)) {
-    const media = calcularMediaUNICAP(nota1gq, nota2gq);
+    const media = calcularMediaPonderada(nota1gq, nota2gq);
     if (media >= 7.0) {
       return {
         disciplina_id: meta?.disciplina_id ?? null,
@@ -85,7 +85,7 @@ export function simularNotasLocal(
   } else {
     classificacao = "final";
     rotulo_status = "Prova Final necessária";
-    const mediaMax = calcularMediaUNICAP(nota1gq, 10.0);
+    const mediaMax = calcularMediaPonderada(nota1gq, 10.0);
     nota_final_necessaria = calcularProvaFinal(mediaMax);
     mensagem = `Mesmo com 10,00 no 2GQ (média ${mediaMax.toFixed(2)}), precisará de ${nota_final_necessaria.toFixed(2)} na Final.`;
   }

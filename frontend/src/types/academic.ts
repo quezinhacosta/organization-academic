@@ -125,6 +125,7 @@ export interface PerfilEstudanteUpdate {
   nome?: string;
   matricula?: string;
   curso?: string;
+  instituicao?: string;
   semestre_ingresso?: string;
   carga_horaria_total?: number;
   creditos_total?: number;

@@ -30,7 +30,7 @@ export function OnboardingUploadScreen({
         <div className="flex items-center gap-3">
           <span className="h-2.5 w-2.5 bg-cobalt" />
           <span className="font-display text-xs font-bold uppercase tracking-[0.2em]">
-            UNICAP · Ciência da Computação
+            Inteligência Acadêmica
           </span>
         </div>
         <span className="caption-editorial hidden sm:inline text-[10px]">

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Pencil, Plus, Search, Trash2 } from "lucide-react";
-import { calcularMediaUNICAP } from "../lib/calculos";
+import { calcularMediaPonderada } from "../lib/calculos";
 import type { Disciplina, SituacaoDisciplina } from "../types/academic";
 import { StatusBadge } from "./StatusBadge";
 
@@ -183,7 +183,7 @@ export function BoardArchive({
                   disc.media_final === null &&
                   disc.nota_1gq !== null &&
                   disc.nota_2gq !== null
-                    ? calcularMediaUNICAP(disc.nota_1gq, disc.nota_2gq)
+                    ? calcularMediaPonderada(disc.nota_1gq, disc.nota_2gq)
                     : null;
                 const mediaExibida = disc.media_final ?? mediaPrevia;
                 const confirmando = confirmarExclusaoId === disc.id;
