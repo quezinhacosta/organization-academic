@@ -11,6 +11,7 @@ import { GalleryHeader } from "./components/GalleryHeader";
 import { MissingInfoScreen } from "./components/MissingInfoScreen";
 import { OnboardingUploadScreen } from "./components/OnboardingUploadScreen";
 import { useHorizontalGallery } from "./hooks/useHorizontalGallery";
+import { useTheme } from "./hooks/useTheme";
 import { api } from "./lib/api";
 import { simularNotasLocal } from "./lib/calculos";
 import type {
@@ -36,6 +37,7 @@ function proximoSemestre(periodo: string | null | undefined, fallback: string): 
 }
 
 export default function App() {
+  const { tema, toggleTema } = useTheme();
   const [etapa, setEtapa] = useState<EtapaFluxo>("carregando");
   const [nomeArquivoAtual, setNomeArquivoAtual] = useState<string | undefined>(undefined);
   const [camposFaltantes, setCamposFaltantes] = useState<string[]>([]);
@@ -372,6 +374,8 @@ export default function App() {
         onSelectPdf={(file) => void handleUploadPdf(file)}
         onStartManual={() => void handleStartManual()}
         erro={erroUpload}
+        tema={tema}
+        onToggleTema={toggleTema}
       />
     );
   }
@@ -420,6 +424,8 @@ export default function App() {
         criterioCR={criterioCR}
         onChangeCriterio={handleChangeCriterio}
         rotuloSituacao={inteligencia.rotulo_situacao}
+        tema={tema}
+        onToggleTema={toggleTema}
       />
 
       <main

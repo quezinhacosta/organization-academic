@@ -1,3 +1,5 @@
+import { Moon, Sun } from "lucide-react";
+import type { Tema } from "../hooks/useTheme";
 import type { CriterioPonderacao } from "../types/academic";
 
 const NAV_ITEMS = [
@@ -13,6 +15,8 @@ interface GalleryHeaderProps {
   criterioCR: CriterioPonderacao;
   onChangeCriterio: (criterio: CriterioPonderacao) => void;
   rotuloSituacao?: string;
+  tema: Tema;
+  onToggleTema: () => void;
 }
 
 export function GalleryHeader({
@@ -21,6 +25,8 @@ export function GalleryHeader({
   criterioCR,
   onChangeCriterio,
   rotuloSituacao,
+  tema,
+  onToggleTema,
 }: GalleryHeaderProps) {
   return (
     <header className="fixed top-0 left-0 right-0 z-40 flex h-14 items-center justify-between border-b border-ink bg-paper/95 px-6 backdrop-blur-sm">
@@ -59,28 +65,40 @@ export function GalleryHeader({
         })}
       </nav>
 
-      <div className="hidden sm:flex items-center border border-ink/30">
+      <div className="flex items-center gap-2">
+        <div className="hidden sm:flex items-center border border-ink/30">
+          <button
+            type="button"
+            onClick={() => onChangeCriterio("carga_horaria")}
+            className={`px-2.5 py-1 font-display text-[10px] font-semibold uppercase tracking-[0.12em] transition-colors ${
+              criterioCR === "carga_horaria"
+                ? "bg-ink text-paper-light"
+                : "text-graphite hover:text-ink"
+            }`}
+          >
+            CH
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeCriterio("creditos")}
+            className={`px-2.5 py-1 font-display text-[10px] font-semibold uppercase tracking-[0.12em] transition-colors ${
+              criterioCR === "creditos"
+                ? "bg-ink text-paper-light"
+                : "text-graphite hover:text-ink"
+            }`}
+          >
+            Créd.
+          </button>
+        </div>
+
         <button
           type="button"
-          onClick={() => onChangeCriterio("carga_horaria")}
-          className={`px-2.5 py-1 font-display text-[10px] font-semibold uppercase tracking-[0.12em] transition-colors ${
-            criterioCR === "carga_horaria"
-              ? "bg-ink text-paper-light"
-              : "text-graphite hover:text-ink"
-          }`}
+          onClick={onToggleTema}
+          aria-label={tema === "dark" ? "Ativar modo claro" : "Ativar modo escuro"}
+          title={tema === "dark" ? "Modo claro" : "Modo escuro"}
+          className="flex h-7 w-7 items-center justify-center border border-ink/30 text-ink transition-colors hover:bg-ink hover:text-paper-light"
         >
-          CH
-        </button>
-        <button
-          type="button"
-          onClick={() => onChangeCriterio("creditos")}
-          className={`px-2.5 py-1 font-display text-[10px] font-semibold uppercase tracking-[0.12em] transition-colors ${
-            criterioCR === "creditos"
-              ? "bg-ink text-paper-light"
-              : "text-graphite hover:text-ink"
-          }`}
-        >
-          Créd.
+          {tema === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
         </button>
       </div>
     </header>

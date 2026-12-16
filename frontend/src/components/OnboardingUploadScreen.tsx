@@ -1,17 +1,22 @@
 import { useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { FileText, Upload, ArrowRight } from "lucide-react";
+import { FileText, Upload, ArrowRight, Moon, Sun } from "lucide-react";
+import type { Tema } from "../hooks/useTheme";
 
 interface OnboardingUploadScreenProps {
   onSelectPdf: (file: File) => void;
   onStartManual: () => void;
   erro?: string | null;
+  tema?: Tema;
+  onToggleTema?: () => void;
 }
 
 export function OnboardingUploadScreen({
   onSelectPdf,
   onStartManual,
   erro,
+  tema = "light",
+  onToggleTema,
 }: OnboardingUploadScreenProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -33,9 +38,21 @@ export function OnboardingUploadScreen({
             Inteligência Acadêmica
           </span>
         </div>
-        <span className="caption-editorial hidden sm:inline text-[10px]">
-          Ingestão de Histórico Escolar
-        </span>
+        <div className="flex items-center gap-4">
+          <span className="caption-editorial hidden sm:inline text-[10px]">
+            Ingestão de Histórico Escolar
+          </span>
+          {onToggleTema && (
+            <button
+              type="button"
+              onClick={onToggleTema}
+              aria-label={tema === "dark" ? "Ativar modo claro" : "Ativar modo escuro"}
+              className="flex h-7 w-7 items-center justify-center border border-ink/30 text-ink transition-colors hover:bg-ink hover:text-paper-light"
+            >
+              {tema === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+            </button>
+          )}
+        </div>
       </header>
 
       {/* Conteudo central */}
