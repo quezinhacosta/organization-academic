@@ -11,7 +11,7 @@ import { StatusBadge } from "./StatusBadge";
 interface BoardArchiveProps {
   disciplinas: Disciplina[];
   atividades: AtividadeComplementar[];
-  onCreate: () => void;
+  onCreate: (periodoInicial?: string) => void;
   onEdit: (disciplina: Disciplina) => void;
   onDelete: (id: number) => Promise<void>;
   onDeleteAtividade: (id: number) => Promise<void>;
@@ -126,11 +126,15 @@ export function BoardArchive({
           {aba === "disciplinas" && (
             <button
               type="button"
-              onClick={onCreate}
+              onClick={() =>
+                onCreate(filtroPeriodo !== "TODOS" ? filtroPeriodo : undefined)
+              }
               className="inline-flex items-center gap-2 bg-ink px-4 py-2 font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-paper-light transition-colors hover:bg-cobalt"
             >
               <Plus className="h-3.5 w-3.5" />
-              Nova Disciplina
+              {filtroPeriodo !== "TODOS"
+                ? `Adicionar em ${filtroPeriodo}`
+                : "Nova Disciplina"}
             </button>
           )}
         </div>
@@ -281,12 +285,22 @@ export function BoardArchive({
           agrupadas.map(([periodo, itens]) => (
             <div key={periodo} className="space-y-1">
               <div className="sticky top-0 z-10 flex items-center justify-between bg-paper/95 py-1.5 border-b border-ink/30 backdrop-blur-sm">
-                <span className="tabular-nums-mono text-sm font-bold text-ink">
-                  {periodo}
-                </span>
-                <span className="caption-editorial text-[10px]">
-                  {itens.length} {itens.length === 1 ? "disciplina" : "disciplinas"}
-                </span>
+                <div className="flex items-center gap-3">
+                  <span className="tabular-nums-mono text-sm font-bold text-ink">
+                    {periodo}
+                  </span>
+                  <span className="caption-editorial text-[10px]">
+                    {itens.length} {itens.length === 1 ? "disciplina" : "disciplinas"}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onCreate(periodo)}
+                  className="inline-flex items-center gap-1 border border-ink/25 px-2 py-0.5 font-display text-[9.5px] font-semibold uppercase tracking-[0.12em] text-ink transition-colors hover:border-cobalt hover:text-cobalt"
+                >
+                  <Plus className="h-3 w-3" />
+                  Adicionar em {periodo}
+                </button>
               </div>
 
               {itens.map((disc) => {
