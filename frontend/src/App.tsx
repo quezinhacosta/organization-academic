@@ -14,6 +14,7 @@ import { useHorizontalGallery } from "./hooks/useHorizontalGallery";
 import { api } from "./lib/api";
 import { simularNotasLocal } from "./lib/calculos";
 import type {
+  AtividadeComplementar,
   CriterioPonderacao,
   Disciplina,
   DisciplinaAtualSimulada,
@@ -37,6 +38,7 @@ export default function App() {
   const [perfil, setPerfil] = useState<PerfilEstudante | null>(null);
   const [resumoCR, setResumoCR] = useState<ResumoCR | null>(null);
   const [disciplinas, setDisciplinas] = useState<Disciplina[]>([]);
+  const [atividades, setAtividades] = useState<AtividadeComplementar[]>([]);
   const [simuladas, setSimuladas] = useState<DisciplinaAtualSimulada[]>([]);
   const [erroConexao, setErroConexao] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -76,18 +78,21 @@ export default function App() {
       setPerfil(null);
       setResumoCR(null);
       setDisciplinas([]);
+      setAtividades([]);
       setSimuladas([]);
       return null;
     }
 
-    const [cr, lista, atual] = await Promise.all([
+    const [cr, lista, listaAtiv, atual] = await Promise.all([
       api.obterResumoCR(criterio),
       api.listarDisciplinas(),
+      api.listarAtividades(),
       api.listarSimuladorAtual(),
     ]);
     setPerfil(p);
     setResumoCR(cr);
     setDisciplinas(lista);
+    setAtividades(listaAtiv);
     setSimuladas(atual);
     return p;
   }, []);
@@ -240,6 +245,7 @@ export default function App() {
     setPerfil(null);
     setResumoCR(null);
     setDisciplinas([]);
+    setAtividades([]);
     setSimuladas([]);
     setCamposFaltantes([]);
     setErroUpload(null);
@@ -267,6 +273,17 @@ export default function App() {
     } catch (err) {
       mostrarAviso(
         err instanceof Error ? err.message : "Erro ao remover disciplina."
+      );
+    }
+  };
+
+  const handleDeleteAtividade = async (id: number) => {
+    try {
+      await api.removerAtividade(id);
+      await carregarDados(criterioCR);
+    } catch (err) {
+      mostrarAviso(
+        err instanceof Error ? err.message : "Erro ao remover atividade."
       );
     }
   };
@@ -423,6 +440,7 @@ export default function App() {
         >
           <BoardArchive
             disciplinas={disciplinas}
+            atividades={atividades}
             onCreate={() => {
               setEditando(null);
               setModalOpen(true);
@@ -432,6 +450,7 @@ export default function App() {
               setModalOpen(true);
             }}
             onDelete={handleDeleteDisciplina}
+            onDeleteAtividade={handleDeleteAtividade}
           />
         </BoardFrame>
       </main>

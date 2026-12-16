@@ -1,4 +1,5 @@
 import type {
+  AtividadeComplementar,
   CriterioPonderacao,
   Disciplina,
   DisciplinaAtualSimulada,
@@ -81,6 +82,12 @@ export const api = {
 
   removerDisciplina: (id: number) =>
     request<void>(`/disciplinas/${id}`, { method: "DELETE" }),
+
+  listarAtividades: () =>
+    request<AtividadeComplementar[]>("/atividades"),
+
+  removerAtividade: (id: number) =>
+    request<void>(`/atividades/${id}`, { method: "DELETE" }),
 
   listarSimuladorAtual: () =>
     request<DisciplinaAtualSimulada[]>("/simulador/atual"),

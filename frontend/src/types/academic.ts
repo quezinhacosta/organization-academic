@@ -37,9 +37,21 @@ export interface PerfilEstudante {
   fonte_dados: string;
   temporal: MapeamentoTemporal;
   carga_horaria_concluida: number;
+  carga_horaria_extracurricular?: number;
   creditos_concluidos: number;
   percentual_integralizado: number;
   total_disciplinas: number;
+  total_atividades?: number;
+}
+
+export interface AtividadeComplementar {
+  id: number;
+  estudante_id: number;
+  tipo: string;
+  descricao: string;
+  data_inicio: string | null;
+  data_fim: string | null;
+  carga_horaria: number;
 }
 
 export interface Disciplina {
@@ -138,6 +150,7 @@ export interface UploadHistoricoResposta {
   curso: string;
   semestre_ingresso: string;
   disciplinas_importadas: number;
+  atividades_importadas?: number;
   campos_faltantes: string[];
   metodo_extracao?: string;
   linhas_ignoradas?: number;

@@ -1,14 +1,20 @@
 import { useMemo, useState } from "react";
 import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { calcularMediaPonderada } from "../lib/calculos";
-import type { Disciplina, SituacaoDisciplina } from "../types/academic";
+import type {
+  AtividadeComplementar,
+  Disciplina,
+  SituacaoDisciplina,
+} from "../types/academic";
 import { StatusBadge } from "./StatusBadge";
 
 interface BoardArchiveProps {
   disciplinas: Disciplina[];
+  atividades: AtividadeComplementar[];
   onCreate: () => void;
   onEdit: (disciplina: Disciplina) => void;
   onDelete: (id: number) => Promise<void>;
+  onDeleteAtividade: (id: number) => Promise<void>;
 }
 
 const FILTROS_SITUACAO: Array<"TODAS" | SituacaoDisciplina> = [
@@ -28,14 +34,22 @@ function normalizarTexto(valor: string): string {
 
 export function BoardArchive({
   disciplinas,
+  atividades,
   onCreate,
   onEdit,
   onDelete,
+  onDeleteAtividade,
 }: BoardArchiveProps) {
+  const [aba, setAba] = useState<"disciplinas" | "atividades">("disciplinas");
   const [busca, setBusca] = useState("");
   const [filtroSituacao, setFiltroSituacao] = useState<"TODAS" | SituacaoDisciplina>("TODAS");
   const [filtroPeriodo, setFiltroPeriodo] = useState("TODOS");
   const [confirmarExclusaoId, setConfirmarExclusaoId] = useState<number | null>(null);
+
+  const totalHorasAtividades = useMemo(
+    () => atividades.reduce((acc, a) => acc + a.carga_horaria, 0),
+    [atividades]
+  );
 
   const periodosDisponiveis = useMemo(() => {
     const unique = Array.from(new Set(disciplinas.map((d) => d.periodo))).sort();
@@ -83,16 +97,113 @@ export function BoardArchive({
           </h2>
         </div>
 
-        <button
-          type="button"
-          onClick={onCreate}
-          data-no-drag="true"
-          className="inline-flex items-center gap-2 bg-ink px-4 py-2 font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-paper-light transition-colors hover:bg-cobalt"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          Nova Disciplina
-        </button>
+        <div className="flex flex-wrap items-center gap-3" data-no-drag="true">
+          <div className="flex items-center border border-ink">
+            <button
+              type="button"
+              onClick={() => setAba("disciplinas")}
+              className={`px-3 py-1.5 font-display text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors ${
+                aba === "disciplinas"
+                  ? "bg-ink text-paper-light"
+                  : "text-graphite hover:text-ink"
+              }`}
+            >
+              Disciplinas ({disciplinas.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setAba("atividades")}
+              className={`px-3 py-1.5 font-display text-[10px] font-semibold uppercase tracking-[0.14em] transition-colors ${
+                aba === "atividades"
+                  ? "bg-ink text-paper-light"
+                  : "text-graphite hover:text-ink"
+              }`}
+            >
+              Atividades ({atividades.length})
+            </button>
+          </div>
+
+          {aba === "disciplinas" && (
+            <button
+              type="button"
+              onClick={onCreate}
+              className="inline-flex items-center gap-2 bg-ink px-4 py-2 font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-paper-light transition-colors hover:bg-cobalt"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Nova Disciplina
+            </button>
+          )}
+        </div>
       </div>
+
+      {aba === "atividades" ? (
+        <>
+          <div className="grid grid-cols-12 items-center gap-3 pr-2 caption-editorial text-[9.5px] border-b border-ink/15 pb-1.5">
+            <span className="col-span-3">Tipo</span>
+            <span className="col-span-5">Descrição</span>
+            <span className="col-span-2 text-right">Período</span>
+            <span className="col-span-1 text-right">CH</span>
+            <span className="col-span-1 text-right">Ações</span>
+          </div>
+
+          <div
+            data-vertical-scroll="true"
+            data-no-drag="true"
+            className="editorial-scroll flex-1 overflow-y-auto pr-2"
+          >
+            {atividades.length === 0 ? (
+              <div className="flex h-40 items-center justify-center border border-dashed border-ink/25">
+                <p className="font-serif text-sm italic text-graphite">
+                  Nenhuma atividade complementar registrada.
+                </p>
+              </div>
+            ) : (
+              atividades.map((ativ) => (
+                <div
+                  key={ativ.id}
+                  className="grid grid-cols-12 items-center gap-3 border-b border-ink/10 py-3 hover:bg-paper-light/70 transition-colors"
+                >
+                  <span className="col-span-3 caption-editorial text-[10px] text-cobalt truncate">
+                    {ativ.tipo}
+                  </span>
+                  <span className="col-span-5 font-display text-sm font-medium text-ink truncate">
+                    {ativ.descricao}
+                  </span>
+                  <span className="col-span-2 tabular-nums-mono text-xs text-graphite text-right">
+                    {ativ.data_inicio ?? "—"}
+                  </span>
+                  <span className="col-span-1 tabular-nums-mono text-sm font-semibold text-ink text-right">
+                    {ativ.carga_horaria}h
+                  </span>
+                  <div className="col-span-1 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => void onDeleteAtividade(ativ.id)}
+                      aria-label={`Remover ${ativ.descricao}`}
+                      className="p-1 text-graphite hover:text-editorial transition-colors"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink/15 pt-2.5">
+            <span className="caption-editorial text-[10px]">
+              Total extracurricular:{" "}
+              <strong className="tabular-nums-mono text-ink">
+                {totalHorasAtividades}h
+              </strong>
+            </span>
+            <span className="font-serif text-xs italic text-graphite">
+              Somado automaticamente à integralização curricular.
+            </span>
+          </div>
+        </>
+      ) : (
+        <>
 
       {/* Barra de busca e filtros */}
       <div
@@ -275,6 +386,8 @@ export function BoardArchive({
           Alterações manuais recalculam imediatamente o CR e a integralização.
         </span>
       </div>
+        </>
+      )}
     </div>
   );
 }
