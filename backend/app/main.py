@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import cr, disciplinas, historico, perfil, simulador
+from app.api import atividades, cr, disciplinas, historico, perfil, simulador
 from app.config import ALLOWED_ORIGINS
 from app.database import init_db
 
@@ -30,6 +30,7 @@ app.add_middleware(
 
 app.include_router(perfil.router)
 app.include_router(disciplinas.router)
+app.include_router(atividades.router)
 app.include_router(historico.router)
 app.include_router(cr.router)
 app.include_router(simulador.router)

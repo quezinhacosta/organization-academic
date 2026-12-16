@@ -37,6 +37,8 @@ class PerfilEstudanteResponse(BaseModel):
     fonte_dados: str
     temporal: MapeamentoTemporal
     carga_horaria_concluida: int = Field(ge=0)
+    carga_horaria_extracurricular: int = Field(default=0, ge=0)
     creditos_concluidos: int = Field(ge=0)
     percentual_integralizado: float = Field(ge=0.0, le=100.0)
     total_disciplinas: int = Field(ge=0)
+    total_atividades: int = Field(default=0, ge=0)

@@ -3,6 +3,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.models.atividade import AtividadeComplementar
 from app.models.disciplina import Disciplina
 from app.models.estudante import Estudante
 from app.services.pdf_parser import parsear_pdf_historico
@@ -19,6 +20,7 @@ class UploadHistoricoResponse(BaseModel):
     curso: str
     semestre_ingresso: str
     disciplinas_importadas: int
+    atividades_importadas: int
     campos_faltantes: list[str]
     metodo_extracao: str
     linhas_ignoradas: int
@@ -79,6 +81,7 @@ async def upload_historico_pdf(
     matricula_salvar = extraido.matricula or "PENDENTE"
 
     try:
+        db.query(AtividadeComplementar).delete()
         db.query(Disciplina).delete()
         db.query(Estudante).delete()
         db.flush()
@@ -98,6 +101,9 @@ async def upload_historico_pdf(
 
         for disc in extraido.disciplinas:
             db.add(Disciplina(estudante_id=estudante.id, **disc.model_dump()))
+
+        for ativ in extraido.atividades_complementares:
+            db.add(AtividadeComplementar(estudante_id=estudante.id, **ativ.model_dump()))
 
         db.commit()
         db.refresh(estudante)
@@ -119,6 +125,7 @@ async def upload_historico_pdf(
         curso=estudante.curso,
         semestre_ingresso=estudante.semestre_ingresso,
         disciplinas_importadas=len(extraido.disciplinas),
+        atividades_importadas=len(extraido.atividades_complementares),
         campos_faltantes=extraido.campos_faltantes,
         metodo_extracao=extraido.metodo_extracao,
         linhas_ignoradas=extraido.linhas_ignoradas,
