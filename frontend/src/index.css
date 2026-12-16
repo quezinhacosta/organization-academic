@@ -7,13 +7,15 @@
   --color-paper-light: 250 249 246;
   --color-ink: 20 20 20;
   --color-graphite: 90 90 86;
+  color-scheme: light;
 }
 
-html.dark {
-  --color-paper: 18 18 16;
-  --color-paper-light: 28 28 25;
-  --color-ink: 242 240 234;
-  --color-graphite: 163 163 156;
+:root.dark {
+  --color-paper: 14 14 12;
+  --color-paper-light: 24 24 21;
+  --color-ink: 238 236 228;
+  --color-graphite: 162 162 154;
+  color-scheme: dark;
 }
 
 @layer base {
@@ -48,8 +50,9 @@ html.dark {
   background-size: 240px 240px;
 }
 
-html.dark .paper-noise {
-  opacity: 0.04;
+:root.dark .paper-noise {
+  opacity: 0.035;
+  mix-blend-mode: soft-light;
 }
 
 .tabular-nums-mono {
