@@ -1,6 +1,7 @@
 from pydantic import BaseModel, Field
 
 from app.enums import CriterioPonderacao
+from app.schemas.inteligencia import InteligenciaAcademica
 
 
 class EvolucaoSemestre(BaseModel):
@@ -24,3 +25,4 @@ class ResumoCRResponse(BaseModel):
     creditos_total: int = Field(gt=0)
     percentual_integralizado: float = Field(ge=0.0, le=100.0)
     evolucao_semestres: list[EvolucaoSemestre]
+    inteligencia: InteligenciaAcademica

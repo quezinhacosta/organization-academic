@@ -4,6 +4,7 @@ from collections.abc import Iterable
 from app.enums import CriterioPonderacao, SituacaoDisciplina
 from app.models.disciplina import Disciplina
 from app.schemas.cr import EvolucaoSemestre, ResumoCRResponse
+from app.services.inteligencia import calcular_inteligencia_academica
 
 
 def _disciplina_elegivel_para_cr(disciplina: Disciplina) -> bool:
@@ -116,6 +117,16 @@ def gerar_resumo_cr(
             )
         )
 
+    inteligencia = calcular_inteligencia_academica(
+        disciplinas=disciplinas,
+        cr_atual=cr_geral,
+        carga_horaria_concluida=ch_concl,
+        carga_horaria_total=carga_horaria_total,
+        creditos_concluidos=cred_concl,
+        creditos_total=creditos_total,
+        criterio=criterio,
+    )
+
     return ResumoCRResponse(
         criterio=criterio,
         cr_geral=cr_geral,
@@ -128,4 +139,5 @@ def gerar_resumo_cr(
         creditos_total=creditos_total,
         percentual_integralizado=percentual,
         evolucao_semestres=evolucao,
+        inteligencia=inteligencia,
     )
