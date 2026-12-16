@@ -1,8 +1,10 @@
+import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-DATABASE_PATH = BASE_DIR / "academico.db"
-DATABASE_URL = f"sqlite:///{DATABASE_PATH}"
+DEFAULT_DB_PATH = Path("/tmp/academico.db") if os.environ.get("VERCEL") else BASE_DIR / "academico.db"
+DATABASE_PATH = DEFAULT_DB_PATH
+DATABASE_URL = os.environ.get("DATABASE_URL", f"sqlite:///{DATABASE_PATH}")
 
 DEFAULT_CURSO = "Graduação"
 DEFAULT_INSTITUICAO = "Instituição de Ensino"
